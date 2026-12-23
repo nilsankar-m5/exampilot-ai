@@ -23,7 +23,7 @@ ExamPilot AI is a local-first Windows desktop project for competitive examinatio
 
 ## Development status
 
-The project is at the M0 Git and GitHub foundation stage. The existing WPF scaffold targets `net10.0-windows`. The first planned release is `0.1.0`.
+The project is at M1, the application foundation stage. The WPF application targets `net10.0-windows`. The first planned release is `1.0.0`.
 
 ## Developer
 

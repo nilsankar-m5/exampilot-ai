@@ -1,0 +1,30 @@
+<Window x:Class="ExamPilotAI.Views.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="About ExamPilot AI" Width="550" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        Style="{StaticResource AppWindow}">
+    <Border Style="{StaticResource Card}" Margin="12">
+        <StackPanel>
+            <Path Style="{StaticResource OutlineIcon}" Data="{StaticResource BookIcon}" />
+            <TextBlock Text="ExamPilot AI" Style="{StaticResource SectionTitle}"
+                       HorizontalAlignment="Center" Margin="0,9,0,0" />
+            <TextBlock Text="{Binding StringFormat=Version {0}}" Style="{StaticResource SecondaryText}"
+                       HorizontalAlignment="Center" Margin="0,6,0,12" />
+            <TextBlock Text="Prepare for competitive examinations, learn with AI, practise questions and track your progress at your own pace."
+                       TextAlignment="Center" TextWrapping="Wrap" />
+            <Border Background="{StaticResource BorderBrush}" Height="1" Margin="0,16" />
+            <TextBlock Text="Designed and Developed by H Nilsankar Singha" FontWeight="SemiBold" />
+            <TextBlock Text="Nilsankar's Lab" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" Margin="0,12,0,0" />
+            <TextBlock Text="Explore. Experiment. Discover." Style="{StaticResource SecondaryText}" Margin="0,8,0,0" />
+            <TextBlock Margin="0,12,0,0">
+                <Hyperlink NavigateUri="https://nilsankar.vercel.app/" RequestNavigate="OpenWebsite"
+                           Foreground="{StaticResource AccentBrush}">https://nilsankar.vercel.app/</Hyperlink>
+            </TextBlock>
+            <TextBlock Text="Local-first and privacy-focused. Copyright © 2026."
+                       Style="{StaticResource SecondaryText}" Margin="0,10,0,0" />
+            <Button Content="Close" Style="{StaticResource PrimaryButton}" IsDefault="True" IsCancel="True"
+                    HorizontalAlignment="Right" Margin="0,12,0,0" />
+        </StackPanel>
+    </Border>
+</Window>

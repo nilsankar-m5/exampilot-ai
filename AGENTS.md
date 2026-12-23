@@ -10,7 +10,7 @@
 - Brand: Nilsankar's Lab
 - Website: https://nilsankar.vercel.app/
 - Platform: Windows Desktop
-- Initial version: 0.1.0
+- Initial version: 1.0.0
 - Tagline: Learn. Practise. Progress.
 - Competition: GeeksforGeeks × OpenAI
 
@@ -741,7 +741,7 @@ Reset API Key must remain a separate operation.
 ## 24. About Modal
 
 Application: ExamPilot AI
-Version: 0.1.0
+Version: 1.0.0
 
 Description:
 

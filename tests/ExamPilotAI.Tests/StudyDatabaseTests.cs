@@ -1,0 +1,67 @@
+using System.IO;
+using ExamPilotAI.Data;
+using Xunit;
+
+namespace ExamPilotAI.Tests;
+
+public sealed class StudyDatabaseTests : IDisposable
+{
+    private readonly string directory = Directory.CreateTempSubdirectory("ExamPilotAI-").FullName;
+
+    private StudyDatabase Database => new(Path.Combine(directory, "Data", "exampilot.db"));
+
+    [Fact]
+    public void InitializeCreatesVersionedWalDatabaseWithForeignKeys()
+    {
+        Database.Initialize();
+
+        using var connection = Database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA user_version;";
+        Assert.Equal(1L, command.ExecuteScalar());
+        command.CommandText = "PRAGMA journal_mode;";
+        Assert.Equal("wal", command.ExecuteScalar());
+        command.CommandText = "PRAGMA foreign_keys;";
+        Assert.Equal(1L, command.ExecuteScalar());
+        command.CommandText = "SELECT count(*) FROM app_settings;";
+        Assert.Equal(0L, command.ExecuteScalar());
+    }
+
+    [Fact]
+    public void ReinitializingPreservesStoredSettings()
+    {
+        Database.Initialize();
+        using (var connection = Database.OpenConnection())
+        {
+            using var insert = connection.CreateCommand();
+            insert.CommandText = "INSERT INTO app_settings (key, value) VALUES ($key, $value);";
+            insert.Parameters.AddWithValue("$key", "sample");
+            insert.Parameters.AddWithValue("$value", "saved");
+            insert.ExecuteNonQuery();
+        }
+
+        Database.Initialize();
+
+        using var reopened = Database.OpenConnection();
+        using var select = reopened.CreateCommand();
+        select.CommandText = "SELECT value FROM app_settings WHERE key = $key;";
+        select.Parameters.AddWithValue("$key", "sample");
+        Assert.Equal("saved", select.ExecuteScalar());
+    }
+
+    [Fact]
+    public void InitializeRejectsNewerSchemaWithoutChangingItsVersion()
+    {
+        Database.Initialize();
+        using var connection = Database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA user_version = 2;";
+        command.ExecuteNonQuery();
+
+        Assert.Throws<InvalidOperationException>(() => Database.Initialize());
+        command.CommandText = "PRAGMA user_version;";
+        Assert.Equal(2L, command.ExecuteScalar());
+    }
+
+    public void Dispose() => Directory.Delete(directory, recursive: true);
+}

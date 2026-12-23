@@ -1,0 +1,51 @@
+<UserControl x:Class="ExamPilotAI.Views.HomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="HomeCard" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="Padding" Value="22,18,22,22" />
+        </Style>
+        <Style x:Key="UploadArea" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="Background" Value="{StaticResource BackgroundBrush}" />
+            <Setter Property="MinHeight" Value="148" />
+            <Setter Property="Margin" Value="0,16,0,20" />
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock Text="Welcome to your study space." FontWeight="Medium" />
+        <TextBlock Text="{Binding SelectedPage.Description}" Style="{StaticResource SecondaryText}" Margin="0,5,0,24" />
+        <Border Style="{StaticResource HomeCard}">
+            <StackPanel>
+                <TextBlock Text="Study Workspace" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="Organize study materials by subject." Style="{StaticResource SecondaryText}" Margin="0,6,0,0" />
+                <Border Style="{StaticResource UploadArea}">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="PDF upload" Style="{StaticResource SectionTitle}" TextAlignment="Center" />
+                        <TextBlock Text="File browsing and drag-and-drop are coming in the study workspace milestone."
+                                   Style="{StaticResource SecondaryText}" TextAlignment="Center" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+                <WrapPanel>
+                    <Button Content="Browse Files" Style="{StaticResource PrimaryButton}" IsEnabled="False" Margin="0,0,8,4" />
+                    <Button Content="My Subjects" Style="{StaticResource SecondaryButton}" Margin="0,0,8,4"
+                            Command="{Binding NavigateCommand}" CommandParameter="{Binding Subjects}" />
+                    <Button Content="Try Sample" Style="{StaticResource SecondaryButton}" IsEnabled="False" Margin="0,0,8,4" />
+                    <Button Content="Download Sample PDF" Style="{StaticResource SecondaryButton}" IsEnabled="False" Margin="0,0,0,4" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource HomeCard}" Margin="0,20,0,0">
+            <StackPanel>
+                <TextBlock Text="AI Learning" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="Generate MCQs, ask questions and summarize your materials."
+                           Style="{StaticResource SecondaryText}" Margin="0,6,0,0" />
+                <TextBlock Text="Not connected" Style="{StaticResource SecondaryText}" Margin="0,16,0,14" />
+                <WrapPanel>
+                    <Button Content="Connect AI" Style="{StaticResource PrimaryButton}" Margin="0,0,8,4"
+                            Command="{Binding NavigateCommand}" CommandParameter="{Binding AiConnection}" />
+                    <Button Content="Start AI Learning" Style="{StaticResource SecondaryButton}" IsEnabled="False" Margin="0,0,0,4" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

@@ -1,9 +1,8 @@
-﻿<Application x:Class="ExamPilotAI.App"
+<Application x:Class="ExamPilotAI.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:ExamPilotAI"
-             StartupUri="MainWindow.xaml">
+             ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
-         
+        <ResourceDictionary Source="Themes/SlateIndigo.xaml" />
     </Application.Resources>
 </Application>
