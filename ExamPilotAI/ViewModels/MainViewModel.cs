@@ -12,7 +12,7 @@ public sealed partial class MainViewModel : ObservableObject
         new("Home", "Home", "Organize your materials and learn at your own pace."),
         new("My Subjects", "Subjects", "All your subjects and study materials."),
         new("Performance Report", "Report", "Performance reports will be available with practice history."),
-        new("AI Connection", "Connection", "Provider setup will be available in the AI integration milestone."),
+        new("AI Connection", "Connection", "Configure your AI provider and validate the connection."),
         new("Storage Settings", "Storage", "Manage where your learning data is stored."),
         new("Reset All Data", "Reset", "Data reset will be available after reset safeguards are implemented.")
     ]);
@@ -21,25 +21,29 @@ public sealed partial class MainViewModel : ObservableObject
     public NavigationPage AiConnection => Pages[3];
     public NavigationPage StorageSettings => Pages[4];
     public StudyViewModel? Study { get; }
+    public AiConnectionViewModel? Ai { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsHome))]
     [NotifyPropertyChangedFor(nameof(IsSubjects))]
     [NotifyPropertyChangedFor(nameof(IsStorage))]
+    [NotifyPropertyChangedFor(nameof(IsAiConnection))]
     private NavigationPage selectedPage;
 
     [ObservableProperty]
     private bool isSidebarExpanded = true;
 
-    public MainViewModel(StudyViewModel? study = null)
+    public MainViewModel(StudyViewModel? study = null, AiConnectionViewModel? ai = null)
     {
         Study = study;
+        Ai = ai;
         selectedPage = Pages[0];
     }
 
     public bool IsHome => SelectedPage == Pages[0];
     public bool IsSubjects => SelectedPage == Subjects;
     public bool IsStorage => SelectedPage == StorageSettings;
+    public bool IsAiConnection => SelectedPage == AiConnection;
 
     [RelayCommand]
     private void ToggleSidebar() => IsSidebarExpanded = !IsSidebarExpanded;

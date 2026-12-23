@@ -10,6 +10,13 @@ public partial class HomeView : UserControl
 {
     public HomeView() => InitializeComponent();
 
+    private void StartAiLearning(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel { Ai.IsConnected: true })
+            MessageBox.Show(Window.GetWindow(this), "Your provider is connected. The AI Learning workspace is planned for M4.",
+                "AI Learning", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
     private void BrowseFiles(object sender, RoutedEventArgs e)
     {
         if (DataContext is MainViewModel { Study.IsBusy: false } && StudyFilePicker.Browse(Window.GetWindow(this)) is { } files)

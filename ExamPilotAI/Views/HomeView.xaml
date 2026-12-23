@@ -40,11 +40,15 @@
                 <TextBlock Text="AI Learning" Style="{StaticResource SectionTitle}" />
                 <TextBlock Text="Generate MCQs, ask questions and summarize your materials."
                            Style="{StaticResource SecondaryText}" Margin="0,6,0,0" />
-                <TextBlock Text="Not connected" Style="{StaticResource SecondaryText}" Margin="0,16,0,14" />
+                <TextBlock Text="{Binding Ai.ConnectionStatus}" Style="{StaticResource SecondaryText}"
+                           AutomationProperties.LiveSetting="Polite" Margin="0,16,0,4" />
+                <TextBlock Text="{Binding Ai.ConnectedDetails}" TextWrapping="Wrap" Margin="0,0,0,10"
+                           Visibility="{Binding Ai.IsConnected, Converter={StaticResource BooleanToVisibility}}" />
                 <WrapPanel>
-                    <Button Content="Connect AI" Style="{StaticResource PrimaryButton}" Margin="0,0,8,4"
+                    <Button Content="{Binding Ai.HomeAction}" Style="{StaticResource PrimaryButton}" Margin="0,10,8,4"
                             Command="{Binding NavigateCommand}" CommandParameter="{Binding AiConnection}" />
-                    <Button Content="Start AI Learning" Style="{StaticResource SecondaryButton}" IsEnabled="False" Margin="0,0,0,4" />
+                    <Button Content="Start AI Learning" Style="{StaticResource SecondaryButton}" IsEnabled="{Binding Ai.IsConnected}"
+                            Click="StartAiLearning" Margin="0,10,0,4" />
                 </WrapPanel>
             </StackPanel>
         </Border>

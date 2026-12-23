@@ -1,0 +1,116 @@
+<UserControl x:Class="ExamPilotAI.Views.AiConnectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="ConnectionLabel" TargetType="Label">
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+            <Setter Property="Padding" Value="0,0,0,5" />
+        </Style>
+        <Style x:Key="ConnectionCombo" TargetType="ComboBox">
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="IsTextSearchEnabled" Value="False" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+        </Style>
+        <Style x:Key="DiagnosticValue" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+            <Setter Property="Margin" Value="12,0,0,14" />
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock Text="Configure your AI provider and validate the connection." Style="{StaticResource SecondaryText}" Margin="0,0,0,16" />
+        <Grid x:Name="Cards" SizeChanged="ArrangeCards">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" />
+                <ColumnDefinition x:Name="DiagnosticsColumn" Width="2*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Connection settings" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="{Binding ConnectionStatus}" Style="{StaticResource SecondaryText}" Margin="0,6,0,12"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <StackPanel IsEnabled="{Binding CanEdit}">
+                        <Label Content="Provider" Target="{Binding ElementName=ProviderChoice}" Style="{StaticResource ConnectionLabel}" />
+                        <ComboBox x:Name="ProviderChoice" ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}"
+                                  DisplayMemberPath="Name" Style="{StaticResource ConnectionCombo}"
+                                  SelectionChanged="ProviderChanged" Margin="0,0,0,12" />
+                        <Label Content="Endpoint" Target="{Binding ElementName=EndpointBox}" Style="{StaticResource ConnectionLabel}" />
+                        <TextBox x:Name="EndpointBox" Text="{Binding Endpoint, UpdateSourceTrigger=PropertyChanged}"
+                                 IsEnabled="{Binding EndpointEditable}" Style="{StaticResource StudyField}" MaxLength="2048"
+                                 TextChanged="EndpointChanged" Margin="0,0,0,12" />
+                        <StackPanel Visibility="{Binding HasKeyField, Converter={StaticResource BooleanToVisibility}}">
+                            <Label Content="API key" Target="{Binding ElementName=ApiKeyBox}" Style="{StaticResource ConnectionLabel}" />
+                            <PasswordBox x:Name="ApiKeyBox" MaxLength="4096" MinHeight="36" Padding="9,7"
+                                         Background="{StaticResource BackgroundBrush}" BorderBrush="{StaticResource BorderBrush}" />
+                            <TextBlock Text="{Binding KeyNotice}" Style="{StaticResource SecondaryText}" Margin="0,5,0,7" />
+                            <Button Content="Reset API Key" Style="{StaticResource SecondaryButton}" Click="ResetKey"
+                                    HorizontalAlignment="Left" Margin="0,0,0,12" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding ModelLabel}" Style="{StaticResource SecondaryText}" Margin="0,0,0,5" />
+                        <DockPanel Margin="0,0,0,14">
+                            <Button DockPanel.Dock="Right" Content="Refresh Models" Click="RefreshModels"
+                                    Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" />
+                            <Grid>
+                                <ComboBox ItemsSource="{Binding Models}" SelectedItem="{Binding Model, Mode=TwoWay}"
+                                          Style="{StaticResource ConnectionCombo}" AutomationProperties.Name="Installed model"
+                                          Visibility="{Binding IsOllama, Converter={StaticResource BooleanToVisibility}}" />
+                                <ComboBox ItemsSource="{Binding Models}" Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEditable="True" Style="{StaticResource ConnectionCombo}" AutomationProperties.Name="Model ID"
+                                          Visibility="{Binding IsCloudOrCustom, Converter={StaticResource BooleanToVisibility}}" />
+                            </Grid>
+                        </DockPanel>
+                        <TextBlock Text="Cloud and custom services receive the prompts and study content you submit. Connect sends a short test prompt and may use provider credits."
+                                   Style="{StaticResource SecondaryText}" Margin="0,0,0,12"
+                                   Visibility="{Binding IsCloudOrCustom, Converter={StaticResource BooleanToVisibility}}" />
+                    </StackPanel>
+                    <WrapPanel>
+                        <Button Content="Connect" IsEnabled="{Binding CanEdit}" Click="Connect"
+                                Style="{StaticResource PrimaryButton}" Margin="0,0,8,6" />
+                        <Button Content="Disconnect" IsEnabled="{Binding IsConnected}" Command="{Binding DisconnectCommand}"
+                                Style="{StaticResource SecondaryButton}" Margin="0,0,8,6" />
+                        <Button Content="Cancel" Command="{Binding CancelCommand}" Style="{StaticResource SecondaryButton}"
+                                Visibility="{Binding CanCancel, Converter={StaticResource BooleanToVisibility}}" Margin="0,0,0,6" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Margin="0,7,0,0" />
+                </StackPanel>
+            </Border>
+            <Border x:Name="DiagnosticsCard" Grid.Column="1" Style="{StaticResource Card}" Margin="14,0,0,0">
+                <StackPanel>
+                    <TextBlock Text="Connection Diagnostics" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" />
+                    <TextBlock Text="Runs automatically on Connect" Style="{StaticResource SecondaryText}" Margin="0,6,0,16" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3*" />
+                            <ColumnDefinition Width="2*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Endpoint accessibility" TextWrapping="Wrap" />
+                        <TextBlock Grid.Column="1" Text="{Binding Report.Endpoint}" Style="{StaticResource DiagnosticValue}" />
+                        <TextBlock Grid.Row="1" Text="Authentication" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Report.Authentication}" Style="{StaticResource DiagnosticValue}" />
+                        <TextBlock Grid.Row="2" Text="Model availability" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Report.Model}" Style="{StaticResource DiagnosticValue}" />
+                        <TextBlock Grid.Row="3" Text="AI response" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Report.Response}" Style="{StaticResource DiagnosticValue}" />
+                        <TextBlock Grid.Row="4" Text="Streaming capability" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Report.Streaming}" Style="{StaticResource DiagnosticValue}" />
+                        <TextBlock Grid.Row="5" Text="Validation latency" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Report.Latency}" Style="{StaticResource DiagnosticValue}" />
+                    </Grid>
+                    <Button Content="Copy Report" Style="{StaticResource SecondaryButton}" Click="CopyReport" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </StackPanel>
+</UserControl>

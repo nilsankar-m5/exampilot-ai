@@ -7,9 +7,11 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using ExamPilotAI.Views;
 using ExamPilotAI.Services.Settings;
+using ExamPilotAI.Services.AI;
 using ExamPilotAI.ViewModels;
 using Xunit;
 using IconPath = System.Windows.Shapes.Path;
+using static ExamPilotAI.Tests.AiProviderTests;
 
 namespace ExamPilotAI.Tests;
 
@@ -43,12 +45,21 @@ public sealed class ShellViewTests
         var temp = Directory.CreateTempSubdirectory("ExamPilotShell-");
         using var storage = StudyStorage.Open(Path.Combine(temp.FullName, "Library"), Path.Combine(temp.FullName, "Settings"));
         var study = new StudyViewModel(storage, storage.Repository.ListSubjects());
-        var shell = new MainWindow(study);
+        using var mockAi = Client(request => Task.FromResult(request.RequestUri!.AbsolutePath switch
+        {
+            "/api/tags" => Json("""{"models":[{"name":"local-model"}]}"""),
+            "/api/show" => Json("""{"capabilities":["completion"]}"""),
+            "/api/chat" => StreamResponse("application/x-ndjson", "{\"message\":{\"content\":\"OK\"},\"done\":true}\n"),
+            _ => throw new InvalidOperationException("Unexpected mocked Ollama request.")
+        }));
+        var ai = new AiConnectionViewModel(new AiSettingsStore(Path.Combine(temp.FullName, "AI", "settings.json")), new AiProviderFactory(mockAi));
+        var shell = new MainWindow(study, ai);
         try
         {
             shell.Show();
             shell.UpdateLayout();
             Assert.Contains(Descendants(shell), element => element is HomeView);
+            Assert.Contains(Descendants(shell).OfType<Button>(), button => Equals(button.Content, "Start AI Learning") && !button.IsEnabled);
 
             var navigation = Assert.Single(Descendants(shell).OfType<ListBox>());
             Assert.Equal(6, navigation.Items.Count);
@@ -112,6 +123,33 @@ public sealed class ShellViewTests
             navigation.SelectedIndex = 4;
             shell.UpdateLayout();
             Assert.Contains(Descendants(shell).OfType<TextBox>(), box => box.Text == storage.Folder);
+            navigation.SelectedIndex = 3;
+            shell.UpdateLayout();
+            Assert.Single(Descendants(shell).OfType<AiConnectionView>());
+            Assert.Contains(Descendants(shell).OfType<Button>(), button => Equals(button.Content, "Connect") && button.IsEnabled);
+            Assert.Contains(Descendants(shell).OfType<Button>(), button => Equals(button.Content, "Disconnect") && !button.IsEnabled);
+            Assert.Contains(Descendants(shell).OfType<TextBox>(), box => box.Text == "http://localhost:11434");
+
+            FindButton("Refresh Models").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            WaitForLayout(() => ai.Models.Count == 1 && !ai.IsRefreshing, shell.Dispatcher);
+            var models = Assert.Single(Descendants(shell).OfType<ComboBox>(),
+                combo => AutomationProperties.GetName(combo) == "Installed model");
+            Assert.Equal(-1, models.SelectedIndex);
+            models.SelectedIndex = 0;
+            FindButton("Connect").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            WaitForLayout(() => ai.IsConnected, shell.Dispatcher);
+            Assert.False(FindButton("Connect").IsEnabled);
+            Assert.True(FindButton("Disconnect").IsEnabled);
+            navigation.SelectedIndex = 0;
+            shell.UpdateLayout();
+            Assert.True(FindButton("Start AI Learning").IsEnabled);
+            Assert.Contains(Descendants(shell).OfType<TextBlock>(), text => text.Text == "Ollama · local-model");
+            navigation.SelectedIndex = 3;
+            shell.UpdateLayout();
+            FindButton("Disconnect").Command.Execute(null);
+            navigation.SelectedIndex = 0;
+            shell.UpdateLayout();
+            Assert.False(FindButton("Start AI Learning").IsEnabled);
             navigation.SelectedIndex = 1;
 
             AboutWindow? dialog = null;
@@ -136,6 +174,9 @@ public sealed class ShellViewTests
             Assert.Equal("Version 1.0.0", displayedVersion);
             Assert.True(aboutDisplaysBook);
             Assert.Equal(1, navigation.SelectedIndex);
+
+            Button FindButton(string label) =>
+                Assert.Single(Descendants(shell).OfType<Button>(), button => Equals(button.Content, label));
         }
         finally
         {

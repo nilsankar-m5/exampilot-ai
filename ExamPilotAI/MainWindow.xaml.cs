@@ -7,13 +7,14 @@ namespace ExamPilotAI;
 
 public partial class MainWindow : Window
 {
-    public MainWindow(StudyViewModel study)
+    public MainWindow(StudyViewModel study, AiConnectionViewModel ai)
     {
         InitializeComponent();
         var expandedSidebarWidth = Sidebar.Width;
-        var viewModel = new MainViewModel(study);
+        var viewModel = new MainViewModel(study, ai);
         DataContext = viewModel;
         Closing += (_, args) => args.Cancel = study.IsBusy;
+        Closed += (_, _) => ai.Dispose();
         viewModel.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(MainViewModel.IsSidebarExpanded))

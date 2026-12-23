@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using ExamPilotAI.Services.Settings;
+using ExamPilotAI.Services.AI;
 using ExamPilotAI.ViewModels;
 using Microsoft.Data.Sqlite;
 
@@ -32,7 +33,7 @@ public partial class App : Application
             return;
         }
 
-        MainWindow = new MainWindow(study);
+        MainWindow = new MainWindow(study, new AiConnectionViewModel(AiSettingsStore.ForCurrentUser(), new AiProviderFactory()));
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         MainWindow.Show();
     }
