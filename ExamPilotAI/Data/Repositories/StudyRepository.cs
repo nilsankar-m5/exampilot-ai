@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using ExamPilotAI.Models;
+using ExamPilotAI.Services.Documents;
+using ExamPilotAI.Services.Study;
 using Microsoft.Data.Sqlite;
 
 namespace ExamPilotAI.Data.Repositories;
@@ -10,17 +12,23 @@ public sealed partial class StudyRepository(StudyDatabase database)
 {
     public IReadOnlyList<Subject> ListSubjects()
     {
+        // Index older material before presenting counts. Existing outlines are skipped.
+        EnsureSubjectOutlines(null);
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT s.id, s.name, s.remarks, COUNT(m.id)
-            FROM subjects s LEFT JOIN materials m ON m.subject_id = s.id
-            GROUP BY s.id ORDER BY s.name COLLATE NOCASE, s.id;
+            SELECT s.id, s.name, s.remarks,
+                (SELECT COUNT(*) FROM materials m WHERE m.subject_id = s.id AND m.removed_utc IS NULL),
+                (SELECT COUNT(*) FROM study_chapters c LEFT JOIN materials m ON m.id = c.material_id
+                 WHERE c.subject_id = s.id AND m.removed_utc IS NULL AND NOT EXISTS (
+                    SELECT 1 FROM bundled_samples b WHERE b.subject_id = s.id AND b.material_id <> m.id AND m.sha256 = $legacy))
+            FROM subjects s ORDER BY s.name COLLATE NOCASE, s.id;
             """;
+        command.Parameters.AddWithValue("$legacy", BundledStudySample.LegacyDigest);
         using var reader = command.ExecuteReader();
         var subjects = new List<Subject>();
         while (reader.Read())
-            subjects.Add(new(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3)));
+            subjects.Add(new(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3), reader.GetInt32(4)));
         return subjects;
     }
 
@@ -57,17 +65,26 @@ public sealed partial class StudyRepository(StudyDatabase database)
         command.ExecuteNonQuery();
     }
 
-    public IReadOnlyList<Material> ListMaterials(long subjectId)
+    public IReadOnlyList<Material> ListMaterials(long subjectId, bool includeRemoved = false)
     {
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, kind, source_url FROM materials WHERE subject_id = $id ORDER BY id;";
+        command.CommandText = """
+            SELECT m.id, m.name, m.kind, m.source_url,
+                EXISTS (SELECT 1 FROM bundled_samples b WHERE b.subject_id = m.subject_id
+                    AND b.material_id <> m.id AND m.sha256 = $legacy),
+                m.removed_utc IS NOT NULL, m.copy_deleted_utc IS NOT NULL
+            FROM materials m WHERE m.subject_id = $id AND ($includeRemoved OR m.removed_utc IS NULL)
+            ORDER BY m.removed_utc IS NOT NULL, m.id;
+            """;
         command.Parameters.AddWithValue("$id", subjectId);
+        command.Parameters.AddWithValue("$includeRemoved", includeRemoved);
+        command.Parameters.AddWithValue("$legacy", BundledStudySample.LegacyDigest);
         using var reader = command.ExecuteReader();
         var materials = new List<Material>();
         while (reader.Read())
             materials.Add(new(reader.GetInt64(0), reader.GetString(1), reader.GetString(2),
-                reader.IsDBNull(3) ? null : reader.GetString(3)));
+                reader.IsDBNull(3) ? null : reader.GetString(3), reader.GetBoolean(4), reader.GetBoolean(5), reader.GetBoolean(6)));
         return materials;
     }
 
@@ -75,7 +92,10 @@ public sealed partial class StudyRepository(StudyDatabase database)
     {
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT page_number, text FROM material_pages WHERE material_id = $id ORDER BY position;";
+        command.CommandText = """
+            SELECT p.page_number, p.text FROM material_pages p JOIN materials m ON m.id = p.material_id
+            WHERE p.material_id = $id AND m.removed_utc IS NULL ORDER BY p.position;
+            """;
         command.Parameters.AddWithValue("$id", materialId);
         using var reader = command.ExecuteReader();
         var pages = new List<MaterialPage>();
@@ -86,9 +106,18 @@ public sealed partial class StudyRepository(StudyDatabase database)
 
     public ImportResult AddMaterial(long subjectId, ImportedMaterial material)
     {
-        var hash = Convert.ToHexString(SHA256.HashData(material.ManagedCopy));
+        var outline = StudyOutlineParser.Parse(material.Pages);
         using var connection = database.OpenConnection();
         using var transaction = connection.BeginTransaction(deferred: false);
+        var result = AddMaterial(connection, transaction, subjectId, material, outline);
+        transaction.Commit();
+        return result;
+    }
+
+    internal static ImportResult AddMaterial(SqliteConnection connection, SqliteTransaction transaction, long subjectId,
+        ImportedMaterial material, OutlineDraft outline)
+    {
+        var hash = Convert.ToHexString(SHA256.HashData(material.ManagedCopy));
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = "SELECT id FROM materials WHERE subject_id = $subject AND sha256 = $hash;";
@@ -120,7 +149,7 @@ public sealed partial class StudyRepository(StudyDatabase database)
                 InsertText(chunkInsert, chunkPosition++, page.PageNumber, chunk);
         }
 
-        transaction.Commit();
+        InsertOutline(connection, transaction, id, outline);
         return new(id, false);
     }
 
@@ -138,7 +167,7 @@ public sealed partial class StudyRepository(StudyDatabase database)
             FROM document_search
             JOIN document_chunks c ON c.id = document_search.rowid
             JOIN materials m ON m.id = c.material_id
-            WHERE document_search MATCH $query AND m.subject_id = $subject
+            WHERE document_search MATCH $query AND m.subject_id = $subject AND m.removed_utc IS NULL
             ORDER BY rank, c.id LIMIT 5;
             """;
         command.Parameters.AddWithValue("$query", expression);
@@ -171,7 +200,7 @@ public sealed partial class StudyRepository(StudyDatabase database)
         command.ExecuteNonQuery();
     }
 
-    private static IEnumerable<string> SplitChunks(string text)
+    internal static IEnumerable<string> SplitChunks(string text)
     {
         // Four characters per token is an approximation for the initial local index.
         const int target = 1600;

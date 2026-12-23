@@ -20,13 +20,22 @@ public sealed record AiProviderOption(AiProviderKind Kind, string Name, string D
     public bool RequiresKey => Kind is AiProviderKind.OpenAI or AiProviderKind.Gemini;
 }
 
-public sealed record AiGenerationRequest(string Prompt, int MaxOutputTokens = 512, bool JsonOutput = false);
+public sealed record AiGenerationRequest(string Prompt, int MaxOutputTokens = 512, bool JsonOutput = false,
+    string? SystemInstruction = null, int? ContextTokens = null)
+{
+    internal object[] ChatMessages() => SystemInstruction is { Length: > 0 } instruction
+        ? [new { role = "system", content = instruction }, new { role = "user", content = Prompt }]
+        : [new { role = "user", content = Prompt }];
+}
+
+public sealed record AiModelLimits(int? ContextTokens = null, int? OutputTokens = null);
 
 public interface IAiProvider
 {
     // A null list means this endpoint does not implement model discovery.
     Task<IReadOnlyList<string>?> ListModelsAsync(CancellationToken cancellationToken);
     IAsyncEnumerable<string> StreamAsync(string model, AiGenerationRequest request, CancellationToken cancellationToken);
+    AiModelLimits GetLimits(string model) => new();
 }
 
 public sealed class AiProviderException(

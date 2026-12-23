@@ -1,0 +1,25 @@
+<Window x:Class="ExamPilotAI.Views.StudyOutlineEntryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="440" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource AppWindow}">
+    <Border Style="{StaticResource Card}" Margin="14">
+        <StackPanel>
+            <Label Content="Title" Target="{Binding ElementName=Entry}" Padding="0,0,0,5" />
+            <TextBox x:Name="Entry" Style="{StaticResource StudyField}" MaxLength="160" />
+            <StackPanel x:Name="SourcePicker" Visibility="Collapsed" Margin="0,10,0,0">
+                <Label Content="Source material (optional)" Target="{Binding ElementName=SourceChoice}" Padding="0,0,0,5" />
+                <ComboBox x:Name="SourceChoice" DisplayMemberPath="Label" SelectionChanged="SelectSource" />
+            </StackPanel>
+            <StackPanel x:Name="PagePicker" Visibility="Collapsed" Margin="0,10,0,0">
+                <Label Content="Page or document text to include" Target="{Binding ElementName=PageChoice}" Padding="0,0,0,5" />
+                <ComboBox x:Name="PageChoice" DisplayMemberPath="Label" />
+            </StackPanel>
+            <WrapPanel Margin="0,13,0,0">
+                <Button Content="Save" IsDefault="True" Style="{StaticResource PrimaryButton}" Click="Save" Margin="0,0,8,0" />
+                <Button Content="Cancel" IsCancel="True" Style="{StaticResource SecondaryButton}" />
+            </WrapPanel>
+            <TextBlock x:Name="Notice" Style="{StaticResource SecondaryText}" />
+        </StackPanel>
+    </Border>
+</Window>

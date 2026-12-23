@@ -2,7 +2,11 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using ExamPilotAI.Views;
@@ -40,10 +44,14 @@ public sealed class ShellViewTests
 
     private static void VerifyShell()
     {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         var app = new App();
         app.InitializeComponent();
         var temp = Directory.CreateTempSubdirectory("ExamPilotShell-");
-        using var storage = StudyStorage.Open(Path.Combine(temp.FullName, "Library"), Path.Combine(temp.FullName, "Settings"));
+        var library = Path.Combine(temp.FullName, "Library");
+        var database = PracticeMigrationFixture.CreateVersionFiveLibrary(library);
+        PracticeMigrationFixture.ApplyEarlyVersionSix(database);
+        using var storage = StudyStorage.Open(library, Path.Combine(temp.FullName, "Settings"));
         var study = new StudyViewModel(storage, storage.Repository.ListSubjects());
         using var mockAi = Client(request => Task.FromResult(request.RequestUri!.AbsolutePath switch
         {
@@ -53,7 +61,8 @@ public sealed class ShellViewTests
             _ => throw new InvalidOperationException("Unexpected mocked Ollama request.")
         }));
         var ai = new AiConnectionViewModel(new AiSettingsStore(Path.Combine(temp.FullName, "AI", "settings.json")), new AiProviderFactory(mockAi));
-        var shell = new MainWindow(study, ai);
+        var learning = new LearningViewModel(storage, ai, study);
+        var shell = new MainWindow(study, ai, learning);
         try
         {
             shell.Show();
@@ -61,7 +70,8 @@ public sealed class ShellViewTests
             Assert.Contains(Descendants(shell), element => element is HomeView);
             Assert.Contains(Descendants(shell).OfType<Button>(), button => Equals(button.Content, "Start AI Learning") && !button.IsEnabled);
 
-            var navigation = Assert.Single(Descendants(shell).OfType<ListBox>());
+            var navigation = Assert.Single(Descendants(shell).OfType<ListBox>(),
+                list => AutomationProperties.GetName(list) == "Main navigation");
             Assert.Equal(6, navigation.Items.Count);
             var toggle = Assert.Single(Descendants(shell).OfType<Button>(),
                 button => AutomationProperties.GetName(button) == "Toggle sidebar");
@@ -110,16 +120,139 @@ public sealed class ShellViewTests
             sample.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             WaitForLayout(() => !study.IsBusy, shell.Dispatcher);
             shell.UpdateLayout();
-            Assert.Equal(StudyScreen.Read, study.Screen);
+            Assert.Equal(StudyScreen.Workspace, study.Screen);
             Assert.Equal(1, navigation.SelectedIndex);
+            Assert.Equal(2, study.Chapters.Count);
+            Assert.Equal(3, study.Chapters.Sum(chapter => chapter.Topics.Count));
+            Assert.Contains(Descendants(shell).OfType<TextBlock>(), text => text.Text == "Chapter 2 · Decision Making");
+            var chapter = Descendants(shell).OfType<Expander>().First();
+            Assert.False(chapter.IsExpanded);
+            chapter.IsExpanded = true;
+            shell.UpdateLayout();
+            var searchField = Assert.Single(Descendants(shell).OfType<TextBox>(), input =>
+                input.IsVisible && AutomationProperties.GetName(input) == "Search subject materials");
+            Assert.True(searchField.Focus());
+            Assert.True(searchField.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)));
+            Assert.True(FindButton("Search").IsKeyboardFocused);
+            var chapterActions = Assert.Single(Descendants(chapter).OfType<Button>(), button =>
+                AutomationProperties.GetName(button) == "Chapter actions");
+            Assert.True(chapterActions.Focus());
+            var invokeMenu = Assert.IsAssignableFrom<IInvokeProvider>(new ButtonAutomationPeer(chapterActions).GetPattern(PatternInterface.Invoke));
+            invokeMenu.Invoke();
+            WaitForLayout(() => chapterActions.ContextMenu.IsOpen, shell.Dispatcher);
+            Assert.Same(study.Chapters[0], chapterActions.ContextMenu.DataContext);
+            chapterActions.ContextMenu.IsOpen = false;
+            var studyChapter = Assert.Single(Descendants(chapter).OfType<Button>(), button => Equals(button.Content, "Study Chapter"));
+            studyChapter.Command.Execute(study.Chapters[0]);
+            WaitForLayout(() => study.Screen == StudyScreen.Topic && !study.IsBusy, shell.Dispatcher);
+            shell.UpdateLayout();
+            Assert.Equal("Meaning of Management", study.ReadingTopic?.Title);
+            var contents = Assert.Single(Descendants(shell).OfType<ListBox>(), list => AutomationProperties.GetName(list) == "Chapter contents");
+            Assert.Equal(0, contents.SelectedIndex);
+            Assert.Contains(Descendants(shell).OfType<TextBlock>(), text => text.IsVisible && text.Text.EndsWith("Page 1", StringComparison.Ordinal));
+            var prose = Assert.Single(Descendants(shell).OfType<TextBlock>(), text => text.IsVisible && text.Text.StartsWith("Management is the process", StringComparison.Ordinal));
+            Assert.Equal(FontWeights.Normal, prose.FontWeight);
+            Assert.DoesNotContain("organizing,\n", prose.Text);
+            Assert.False(FindButton("‹ Previous Topic").IsEnabled);
+            FindButton("Hide Chapter Contents").Command.Execute(null);
+            Assert.False(contents.IsVisible);
+            FindButton("Focus Reading Mode").Command.Execute(null);
+            Assert.True(study.FocusReading);
+            FindButton("Exit Focus Mode").Command.Execute(null);
+            Assert.False(study.FocusReading);
+            shell.Width = 760;
+            shell.UpdateLayout();
+            var currentStudyView = Assert.Single(Descendants(shell).OfType<StudyView>());
+            Assert.False(currentStudyView.ReaderIsWide);
+            var compactContents = FindButton("Contents");
+            Assert.Equal("Show Chapter Contents", AutomationProperties.GetName(compactContents));
+            compactContents.Command.Execute(null);
+            Assert.True(contents.IsVisible);
+            toggle.Command.Execute(toggle.CommandParameter);
+            WaitForSidebarWidth(sidebar, 64);
+            Assert.True(contents.IsVisible);
+            toggle.Command.Execute(toggle.CommandParameter);
+            WaitForSidebarWidth(sidebar, expandedWidth);
+            shell.Width = 1140;
+            shell.UpdateLayout();
+            Assert.True(currentStudyView.ReaderIsWide);
+            shell.Width = 1600;
+            shell.UpdateLayout();
+            var layout = Assert.Single(Descendants(currentStudyView).OfType<Grid>(), grid => grid.Name == "ReaderLayout");
+            var articleTabs = Assert.Single(Descendants(layout).OfType<TabControl>());
+            Assert.Equal(currentStudyView.ActualWidth, layout.ActualWidth, precision: 0);
+            Assert.InRange(articleTabs.ActualWidth / layout.ActualWidth, 0.74, 0.76);
+            Assert.InRange(prose.ActualWidth, 1, 660);
+            FindButton("Hide Chapter Contents").Command.Execute(null);
+            shell.UpdateLayout();
+            Assert.Equal(layout.ActualWidth, articleTabs.ActualWidth, precision: 0);
+            FindButton("Focus Reading Mode").Command.Execute(null);
+            shell.UpdateLayout();
+            Assert.Equal(layout.ActualWidth, articleTabs.ActualWidth, precision: 0);
+            FindButton("Exit Focus Mode").Command.Execute(null);
+            FindButton("Show Chapter Contents").Command.Execute(null);
+            shell.Width = 1140;
+            shell.UpdateLayout();
+            FindButton("Next Topic ›").Command.Execute(null);
+            WaitForLayout(() => study.ReadingTopic?.Title == "Functions of Management" && !study.IsBusy, shell.Dispatcher);
+            shell.UpdateLayout();
+            Assert.Equal(1, contents.SelectedIndex);
+            FindButton("‹ Previous Topic").Command.Execute(null);
+            WaitForLayout(() => study.ReadingTopic?.Title == "Meaning of Management" && !study.IsBusy, shell.Dispatcher);
+            var readerTabs = Assert.Single(Descendants(shell).OfType<TabControl>(), tabs => tabs.IsVisible);
+            readerTabs.SelectedIndex = 1;
+            WaitForLayout(() => !study.IsBusy && Descendants(readerTabs).OfType<Button>()
+                .Any(button => button.IsVisible && Equals(button.Content, "Reveal Answer")), shell.Dispatcher);
+            Assert.DoesNotContain(Descendants(readerTabs).OfType<Button>(), button => Equals(button.Content, "Generate Drafts"));
+            Assert.DoesNotContain(Descendants(readerTabs).OfType<TextBlock>(), text => text.IsVisible && text.Text == "SampleStudyMaterial.pdf · Page 1");
+            FindButton("Reveal Answer").Command.Execute(null);
+            Assert.Contains(Descendants(readerTabs).OfType<TextBlock>(), text => text.IsVisible && text.Text == "SampleStudyMaterial.pdf · Page 1");
+            var manage = FindButton("Manage ▾");
+            Assert.True(manage.Focus());
+            var openManage = Assert.IsAssignableFrom<IInvokeProvider>(new ButtonAutomationPeer(manage).GetPattern(PatternInterface.Invoke));
+            openManage.Invoke();
+            WaitForLayout(() => manage.ContextMenu.IsOpen, shell.Dispatcher);
+            Assert.True(Assert.Single(manage.ContextMenu.Items.OfType<MenuItem>(), item => Equals(item.Header, "Mark Reviewed")).IsEnabled);
+            manage.ContextMenu.IsOpen = false;
+            var modePicker = Assert.Single(Descendants(readerTabs).OfType<ListBox>(), list => list.IsVisible &&
+                AutomationProperties.GetName(list) == "Practice mode");
+            foreach (var mode in new[] { 1, 2 })
+            {
+                modePicker.SelectedIndex = mode;
+                WaitForLayout(() => !study.IsBusy && Descendants(readerTabs).OfType<Button>()
+                    .Any(button => button.IsVisible && Equals(button.Content, "Reveal Answer")), shell.Dispatcher);
+                Assert.DoesNotContain(Descendants(readerTabs).OfType<TextBlock>(), text => text.IsVisible && text.Text == "SampleStudyMaterial.pdf · Page 1");
+                FindButton("Reveal Answer").Command.Execute(null);
+                Assert.Contains(Descendants(readerTabs).OfType<TextBlock>(), text => text.IsVisible && text.Text == "SampleStudyMaterial.pdf · Page 1");
+            }
+            readerTabs.SelectedIndex = 2;
+            shell.UpdateLayout();
+            var notes = Assert.Single(Descendants(readerTabs).OfType<TextBox>(), box => box.IsVisible);
+            notes.Text = "Save a note from the reader.";
+            FindButton("Save Notes").Command.Execute(null);
+            WaitForLayout(() => !study.IsBusy && storage.Repository.ReadTopicNote(study.ReadingTopic!.Id) == notes.Text, shell.Dispatcher);
+            FindButton("‹ Back to Subject").Command.Execute(null);
+            WaitForLayout(() => study.Screen == StudyScreen.Workspace && !study.IsBusy, shell.Dispatcher);
+            study.WorkspaceTab = 1;
+            shell.UpdateLayout();
+            FindButton("Read Original Text").Command.Execute(study.Materials.Single());
+            WaitForLayout(() => study.Screen == StudyScreen.Read && !study.IsBusy, shell.Dispatcher);
             var studyView = Assert.Single(Descendants(shell).OfType<StudyView>());
             Assert.Same(study, studyView.DataContext);
             WaitForLayout(() => Descendants(studyView).OfType<TextBox>().Any(box => box.Text.Length > 0), shell.Dispatcher);
             var reader = Assert.Single(Descendants(studyView).OfType<TextBox>());
-            Assert.Contains("Ratios", reader.Text);
+            Assert.Contains("Introduction to Management", reader.Text);
             var pageChooser = Assert.Single(Descendants(studyView).OfType<ComboBox>());
             pageChooser.SelectedIndex = 1;
-            Assert.Contains("Successive Changes", reader.Text);
+            Assert.Contains("Decision Making", reader.Text);
+            FindButton("Back to subject").Command.Execute(null);
+            study.WorkspaceTab = 2;
+            WaitForLayout(() => Descendants(shell).OfType<Button>()
+                .Any(button => button.IsVisible && Equals(button.Content, "Reveal Answer")), shell.Dispatcher);
+            Assert.True(FindButton("Reveal Answer").IsVisible);
+            FindButton("Open Saved Learning").Command.Execute(null);
+            WaitForLayout(() => Descendants(shell).OfType<LearningView>().Any(view => view.IsVisible) && !learning.IsBusy, shell.Dispatcher);
+            Assert.False(ai.IsConnected);
             navigation.SelectedIndex = 4;
             shell.UpdateLayout();
             Assert.Contains(Descendants(shell).OfType<TextBox>(), box => box.Text == storage.Folder);
@@ -144,12 +277,24 @@ public sealed class ShellViewTests
             shell.UpdateLayout();
             Assert.True(FindButton("Start AI Learning").IsEnabled);
             Assert.Contains(Descendants(shell).OfType<TextBlock>(), text => text.Text == "Ollama · local-model");
+            FindButton("Start AI Learning").Command.Execute(null);
+            WaitForLayout(() => learning.ActiveSession is not null && !learning.IsBusy, shell.Dispatcher);
+            Assert.Single(Descendants(shell).OfType<LearningView>());
+            learning.Input = "Explain ratios.";
+            FindButton("Send").Command.Execute(null);
+            WaitForLayout(() => learning.Messages.Count == 2 && !learning.IsBusy, shell.Dispatcher);
+            Assert.Contains("no relevant attached passage was retrieved", learning.Messages[1].Body);
+            Assert.EndsWith("OK", learning.Messages[1].Body);
             navigation.SelectedIndex = 3;
             shell.UpdateLayout();
             FindButton("Disconnect").Command.Execute(null);
             navigation.SelectedIndex = 0;
             shell.UpdateLayout();
             Assert.False(FindButton("Start AI Learning").IsEnabled);
+            FindButton("Learning History").Command.Execute(null);
+            WaitForLayout(() => learning.Messages.Count == 2 && !learning.IsBusy, shell.Dispatcher);
+            Assert.False(FindButton("Send").IsEnabled);
+            Assert.True(FindButton("Saved Learning").IsEnabled);
             navigation.SelectedIndex = 1;
 
             AboutWindow? dialog = null;
@@ -176,7 +321,7 @@ public sealed class ShellViewTests
             Assert.Equal(1, navigation.SelectedIndex);
 
             Button FindButton(string label) =>
-                Assert.Single(Descendants(shell).OfType<Button>(), button => Equals(button.Content, label));
+                Assert.Single(Descendants(shell).OfType<Button>(), button => button.IsVisible && Equals(button.Content, label));
         }
         finally
         {
@@ -184,6 +329,7 @@ public sealed class ShellViewTests
             app.Shutdown();
             storage.Dispose();
             temp.Delete(recursive: true);
+            SynchronizationContext.SetSynchronizationContext(null);
         }
     }
 

@@ -1,11 +1,19 @@
 namespace ExamPilotAI.Models;
 
-public sealed record Subject(long Id, string Name, string Remarks, int MaterialCount)
+public sealed record Subject(long Id, string Name, string Remarks, int MaterialCount, int ChapterCount = 0)
 {
     public string MaterialCountLabel => MaterialCount == 1 ? "1 material" : $"{MaterialCount} materials";
+    public string ChapterCountLabel => ChapterCount == 1 ? "1 chapter" : $"{ChapterCount} chapters";
 }
 
-public sealed record Material(long Id, string Name, string Kind, string? SourceUrl);
+public sealed record Material(long Id, string Name, string Kind, string? SourceUrl,
+    bool IsLegacySample = false, bool IsRemoved = false, bool IsCopyDeleted = false)
+{
+    public string DisplayName => IsLegacySample ? $"Legacy sample · {Name}" : Name;
+    public string StorageLabel => IsCopyDeleted ? "Stored copy deleted" : IsRemoved ? "Removed from subject" : Kind;
+    public bool IsActive => !IsRemoved;
+    public bool HasStoredCopy => !IsCopyDeleted;
+}
 
 public sealed record MaterialPage(int? PageNumber, string Text)
 {

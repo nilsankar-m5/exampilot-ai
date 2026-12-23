@@ -2,15 +2,16 @@
 
 *Learn. Practise. Progress.*
 
-ExamPilot AI is a local-first Windows desktop project for competitive examination preparation. It is designed to bring study materials, document-grounded AI learning, multiple-choice practice and progress tracking into one workspace.
+ExamPilot AI is a local-first Windows desktop app for competitive exam preparation. Organize study materials, read and annotate topics, practise offline, and optionally ask AI about selected materials.
 
-## Objectives
+## What you can do
 
-- Organize study materials by subject and keep them available for offline reading.
-- Use an optional AI connection for questions, summaries and practice questions grounded in selected materials.
-- Practise saved questions offline and track performance by subject and topic over time.
+- Import PDF and plain-text files, paste text, or import a public URL. Organize material into editable chapters and topics, with a raw reader available for extracted pages and search results.
+- Read with file and page references where available. Navigate between topics, collapse Chapter Contents, use focus mode, and save personal notes.
+- Open Flashcards, Fill in the Blanks, or Question & Answer from a chapter or topic. ExamPilot loads saved questions or generates source-backed drafts locally. Review and edit them without an AI connection.
+- Connect to Ollama, OpenAI, Gemini, or a compatible endpoint for streaming Q&A, Quick Summaries, and multiple-choice question generation. Revisit saved conversations, summaries, and question sets offline.
 
-## Planned technology stack
+## Technology stack
 
 | Area | Technology |
 | --- | --- |
@@ -18,12 +19,27 @@ ExamPilot AI is a local-first Windows desktop project for competitive examinatio
 | Storage and credentials | SQLite, Microsoft.Data.Sqlite and Windows DPAPI |
 | Document processing | PdfPig and HtmlAgilityPack |
 | AI communication | HttpClient and System.Text.Json |
-| Charts and tests | LiveCharts2 and xUnit |
-| Source and distribution | Git, GitHub and a self-contained Windows x64 release |
+| Tests | xUnit |
+| Source and version control | Git and GitHub |
+
+## Run from source
+
+Install the .NET 10 SDK on Windows, then run:
+
+```powershell
+dotnet run --project ExamPilotAI/ExamPilotAI.csproj
+dotnet test ExamPilotAI.slnx
+```
+
+Choose **Try Sample** on Home to open the bundled management study material, or **Download Sample PDF** to save a separate copy.
+
+## Storage and privacy
+
+Study records and managed material copies are stored in a local SQLite library under the Windows Documents folder by default. Removing a managed copy leaves the original external file intact. Saved API keys use Windows DPAPI. Sending study content to a hosted endpoint requires acknowledgment, and external web research is off.
 
 ## Development status
 
-The project is at M1, the application foundation stage. The WPF application targets `net10.0-windows`. The first planned release is `1.0.0`.
+M4 is complete, including AI learning, the structured study workspace, and offline practice. The app targets `net10.0-windows` and uses version `1.0.0`. Scored attempts and performance analytics are planned for M5.
 
 ## Developer
 

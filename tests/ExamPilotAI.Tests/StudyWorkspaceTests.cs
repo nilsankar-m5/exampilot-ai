@@ -59,7 +59,7 @@ public sealed class StudyWorkspaceTests : IDisposable
         var bytes = await DocumentImporter.ReadLimitedAsync(stream, DocumentImporter.MaxPdfBytes, TestContext.Current.CancellationToken);
         var pdf = DocumentImporter.FromPdf(DocumentImporter.SampleName, bytes);
         Assert.Equal(new int?[] { 1, 2 }, pdf.Pages.Select(page => page.PageNumber));
-        Assert.Contains("Successive Changes", pdf.Pages[1].Text);
+        Assert.Contains("Decision Making", pdf.Pages[1].Text);
 
         long id;
         long materialId;
@@ -77,7 +77,7 @@ public sealed class StudyWorkspaceTests : IDisposable
         using var migrated = StudyStorage.Open(Library, Settings);
         Assert.Equal(newFolder, migrated.Folder);
         Assert.Equal(2, migrated.Repository.ReadPages(materialId).Count);
-        Assert.Contains(migrated.Repository.Search(id, "successive"), match => match.PageNumber == 2);
+        Assert.Contains(migrated.Repository.Search(id, "programmed"), match => match.PageNumber == 2);
         using var connection = new StudyDatabase(Path.Combine(newFolder, "Data", "exampilot.db")).OpenConnection();
         using var select = connection.CreateCommand();
         select.CommandText = "SELECT managed_copy FROM materials;";

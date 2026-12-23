@@ -7,13 +7,18 @@ namespace ExamPilotAI;
 
 public partial class MainWindow : Window
 {
-    public MainWindow(StudyViewModel study, AiConnectionViewModel ai)
+    public MainWindow(StudyViewModel study, AiConnectionViewModel ai, LearningViewModel? learning = null)
     {
         InitializeComponent();
         var expandedSidebarWidth = Sidebar.Width;
-        var viewModel = new MainViewModel(study, ai);
+        var viewModel = new MainViewModel(study, ai, learning);
         DataContext = viewModel;
-        Closing += (_, args) => args.Cancel = study.IsBusy;
+        Closing += (_, args) =>
+        {
+            args.Cancel = study.IsBusy || learning?.IsBusy == true || !study.SaveTopicNoteBeforeClose();
+            if (learning?.IsGenerating == true)
+                learning.StopCommand.Execute(null);
+        };
         Closed += (_, _) => ai.Dispose();
         viewModel.PropertyChanged += (_, args) =>
         {

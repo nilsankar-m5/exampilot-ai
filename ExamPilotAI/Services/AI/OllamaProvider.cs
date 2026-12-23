@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 
@@ -6,6 +7,10 @@ namespace ExamPilotAI.Services.AI;
 
 internal sealed class OllamaProvider(HttpClient client, Uri endpoint) : IAiProvider
 {
+    private readonly ConcurrentDictionary<string, AiModelLimits> limits = new(StringComparer.Ordinal);
+
+    public AiModelLimits GetLimits(string model) => limits.GetValueOrDefault(model) ?? new();
+
     public async Task<IReadOnlyList<string>?> ListModelsAsync(CancellationToken cancellationToken)
     {
         using var request = AiWire.Request(endpoint, "api/tags");
@@ -37,12 +42,21 @@ internal sealed class OllamaProvider(HttpClient client, Uri endpoint) : IAiProvi
         if (capabilities.Length > 0 && !capabilities.Contains("completion"))
             throw new AiProviderException("The selected Ollama model does not support text generation.");
 
+        var info = show.RootElement.Property("model_info");
+        var architecture = info.Text("general.architecture");
+        var length = architecture is not null ? info.Property(architecture + ".context_length") : default;
+        var limit = length.ValueKind == JsonValueKind.Number && length.TryGetInt32(out var context) && context > 0
+            ? context : (int?)null;
+        limits[model] = new(limit);
+        var options = new Dictionary<string, object> { ["num_predict"] = generation.MaxOutputTokens, ["temperature"] = 0.1 };
+        if (generation.ContextTokens is int contextTokens)
+            options["num_ctx"] = Math.Min(contextTokens, limit ?? contextTokens);
         var body = new Dictionary<string, object>
         {
             ["model"] = model,
-            ["messages"] = new[] { new { role = "user", content = generation.Prompt } },
+            ["messages"] = generation.ChatMessages(),
             ["stream"] = true,
-            ["options"] = new { num_predict = generation.MaxOutputTokens, temperature = 0.1 }
+            ["options"] = options
         };
         if (capabilities.Contains("thinking"))
             body["think"] = false;

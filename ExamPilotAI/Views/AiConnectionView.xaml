@@ -63,9 +63,8 @@
                                           Visibility="{Binding IsCloudOrCustom, Converter={StaticResource BooleanToVisibility}}" />
                             </Grid>
                         </DockPanel>
-                        <TextBlock Text="Cloud and custom services receive the prompts and study content you submit. Connect sends a short test prompt and may use provider credits."
-                                   Style="{StaticResource SecondaryText}" Margin="0,0,0,12"
-                                   Visibility="{Binding IsCloudOrCustom, Converter={StaticResource BooleanToVisibility}}" />
+                        <TextBlock Text="Connect sends a short test prompt without study data and may use provider credits. When you send a learning request, the configured endpoint may receive your prompt, relevant recent conversation and excerpts from attached materials. Cloud, custom and non-local Ollama endpoints require confirmation before the first study request and again after the destination changes. Your provider’s data handling terms apply. External web research is off."
+                                   Style="{StaticResource SecondaryText}" Margin="0,0,0,12" />
                     </StackPanel>
                     <WrapPanel>
                         <Button Content="Connect" IsEnabled="{Binding CanEdit}" Click="Connect"

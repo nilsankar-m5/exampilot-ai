@@ -174,7 +174,7 @@ public sealed partial class AiConnectionViewModel : ObservableObject, IDisposabl
 
             await Task.Run(() => settings.SaveValidated(option.Kind, baseUrl, modelId, key), current.Token);
             current.Token.ThrowIfCancellationRequested();
-            ActiveSession = new AiSession(provider, option, modelId);
+            ActiveSession = new AiSession(provider, option, modelId, baseUrl);
             State = AiConnectionState.Connected;
             Notice = "Connection validated.";
             ShowKeyStatus();

@@ -1,0 +1,261 @@
+<UserControl x:Class="ExamPilotAI.Views.LearningView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="LearningAction" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Margin" Value="0,0,8,6" />
+        </Style>
+        <Style x:Key="LearningPrimary" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+            <Setter Property="Margin" Value="0,0,8,6" />
+        </Style>
+        <Style x:Key="ChatOnly" TargetType="FrameworkElement">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ShowMcqSettings}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                <DataTrigger Binding="{Binding ShowSaved}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Choice" TargetType="ListBoxItem">
+            <Setter Property="Margin" Value="0,0,9,6" />
+            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="ChoiceSurface" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="7" Padding="14,8">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ChoiceSurface" Property="Background" Value="{StaticResource SoftBlueBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ChoiceSurface" Property="Background" Value="{StaticResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <ItemsPanelTemplate x:Key="ChoicePanel"><WrapPanel /></ItemsPanelTemplate>
+    </UserControl.Resources>
+
+    <Grid Margin="32,22,32,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel>
+            <TextBlock Text="AI Learning" Style="{StaticResource PageTitle}" />
+            <WrapPanel Margin="0,8,0,4">
+                <Button Content="Back" Click="Back" Style="{StaticResource LearningAction}" />
+                <ComboBox ItemsSource="{Binding Sessions}" SelectedItem="{Binding ActiveSession, Mode=OneWay}" DisplayMemberPath="Title"
+                          IsEnabled="{Binding CanEdit}" SelectionChanged="SelectSession"
+                          AutomationProperties.Name="Conversation history" Width="170" MinHeight="38" Margin="0,0,8,6" />
+                <Button Content="New Chat" Style="{StaticResource LearningAction}" Command="{Binding NewChatCommand}" IsEnabled="{Binding CanEdit}" />
+                <Button Content="Clear Chat" Style="{StaticResource LearningAction}" Click="ClearChat" IsEnabled="{Binding CanEdit}" />
+                <Button Content="Saved Learning" Style="{StaticResource LearningAction}"
+                        Command="{Binding OpenSavedCommand}" IsEnabled="{Binding CanEdit}" />
+            </WrapPanel>
+            <TextBlock Text="{Binding ConnectionLabel}" Style="{StaticResource SecondaryText}" Margin="0,0,0,8" />
+        </StackPanel>
+
+        <ScrollViewer x:Name="ChatScroll" Grid.Row="1" Style="{StaticResource ChatOnly}"
+                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" ScrollChanged="ChatScrollChanged">
+            <StackPanel Margin="0,0,6,0">
+                <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="Study Sources" Style="{StaticResource SectionTitle}" Margin="0,0,0,5" />
+                        <ItemsControl ItemsSource="{Binding Attachments}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{StaticResource SoftBlueBrush}" CornerRadius="6" Padding="8,3" Margin="0,0,6,5">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" Width="132" TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding Name}" VerticalAlignment="Center" />
+                                            <Button Content="×" AutomationProperties.Name="Remove attachment"
+                                                    Style="{StaticResource SecondaryButton}" MinHeight="26" Padding="7,1" Margin="5,0,0,0"
+                                                    IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    Command="{Binding DataContext.RemoveAttachmentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <WrapPanel>
+                            <Button Content="Upload Files" Click="AttachFiles" Style="{StaticResource LearningPrimary}" IsEnabled="{Binding CanEdit}" />
+                            <Button Content="My Subjects" Click="ChooseMaterials" Style="{StaticResource LearningAction}" IsEnabled="{Binding CanEdit}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+                <UniformGrid Columns="3" Margin="0,0,0,10">
+                    <Button Content="Generate MCQs" Style="{StaticResource LearningAction}" Command="{Binding OpenMcqSettingsCommand}"
+                            IsEnabled="{Binding CanGenerate}" MinHeight="48" />
+                    <Button Content="Q&amp;A" Style="{StaticResource LearningAction}" Click="FocusComposer" IsEnabled="{Binding CanGenerate}" MinHeight="48" />
+                    <Button Content="Quick Summary" Style="{StaticResource SecondaryButton}" Command="{Binding QuickSummaryCommand}"
+                            IsEnabled="{Binding CanGenerate}" MinHeight="48" Margin="0,0,0,6" />
+                </UniformGrid>
+                <ItemsControl x:Name="ChatMessages" ItemsSource="{Binding Messages}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Margin="0,0,0,8" MaxWidth="880">
+                                <Border.Style>
+                                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                                        <Setter Property="Padding" Value="13" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsAssistant}" Value="False">
+                                                <Setter Property="Background" Value="{StaticResource SoftBlueBrush}" />
+                                                <Setter Property="HorizontalAlignment" Value="Right" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Speaker}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                    <TextBlock Text="{Binding Body}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding StateLabel}" Style="{StaticResource SecondaryText}" />
+                                    <WrapPanel Visibility="{Binding IsAssistant, Converter={StaticResource BooleanToVisibility}}" Margin="0,5,0,0">
+                                        <Button Content="Copy response" Click="CopyResponse" Style="{StaticResource LearningAction}" MinHeight="30" />
+                                        <WrapPanel Visibility="{Binding CanFollowUp, Converter={StaticResource BooleanToVisibility}}">
+                                            <Button Content="Explain Further" Style="{StaticResource LearningAction}" MinHeight="30"
+                                                    IsEnabled="{Binding DataContext.CanGenerate, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    Command="{Binding DataContext.ExplainFurtherCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            <Button Content="Generate MCQs" Style="{StaticResource LearningAction}" MinHeight="30"
+                                                    IsEnabled="{Binding DataContext.CanGenerate, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    Command="{Binding DataContext.McqsFromResponseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                        </WrapPanel>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="What would you like to learn?" HorizontalAlignment="Center" Margin="0,22,0,12">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource SectionTitle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasItems, ElementName=ChatMessages}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </ScrollViewer>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                      Visibility="{Binding ShowMcqSettings, Converter={StaticResource BooleanToVisibility}}">
+            <Border Style="{StaticResource Card}" MaxWidth="710" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,4,0,8">
+                <StackPanel>
+                    <TextBlock Text="MCQ Generation Settings" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" Margin="0,0,0,12" />
+                    <TextBlock Text="Number of questions" Style="{StaticResource SecondaryText}" Margin="0,0,0,6" />
+                    <ListBox ItemsSource="{Binding Counts}" SelectedItem="{Binding QuestionCount}" ItemContainerStyle="{StaticResource Choice}"
+                             ItemsPanel="{StaticResource ChoicePanel}" Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Number of questions" />
+                    <TextBlock Text="Difficulty" Style="{StaticResource SecondaryText}" Margin="0,8,0,6" />
+                    <ListBox ItemsSource="{Binding Difficulties}" SelectedItem="{Binding Difficulty}" ItemContainerStyle="{StaticResource Choice}"
+                             ItemsPanel="{StaticResource ChoicePanel}" Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Difficulty" />
+                    <Label Content="Focus (optional)" Target="{Binding ElementName=Topic}" Padding="0,8,0,4" />
+                    <TextBox x:Name="Topic" Text="{Binding QuestionTopic, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap"
+                             MaxLength="1000" Style="{StaticResource StudyField}" Margin="0,0,0,14" />
+                    <WrapPanel>
+                        <Button Content="Generate Questions" Style="{StaticResource LearningPrimary}" Command="{Binding GenerateMcqsCommand}" IsEnabled="{Binding CanGenerate}" />
+                        <Button Content="Cancel" Style="{StaticResource LearningAction}" Command="{Binding CloseMcqSettingsCommand}" IsEnabled="{Binding CanEdit}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </ScrollViewer>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      Visibility="{Binding ShowSaved, Converter={StaticResource BooleanToVisibility}}">
+            <StackPanel>
+                <TextBlock Text="Saved Learning" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                <Button Content="Back to chat" HorizontalAlignment="Left" Style="{StaticResource LearningAction}" Command="{Binding CloseSavedCommand}" />
+                <ItemsControl ItemsSource="{Binding SavedItems}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Content="{Binding Label}" Style="{StaticResource LearningAction}" HorizontalContentAlignment="Left"
+                                    Command="{Binding DataContext.ViewSavedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding SelectedSummary.Body}" TextWrapping="Wrap" Margin="0,8,0,8" />
+                <ItemsControl ItemsSource="{Binding SelectedQuestions}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Card}" Padding="13" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Question}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding TopicAndDifficulty}" Style="{StaticResource SecondaryText}" />
+                                    <ItemsControl ItemsSource="{Binding Options}" Margin="0,6,0,6">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate><TextBlock Text="{Binding StringFormat=• {0}}" TextWrapping="Wrap" /></DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="{Binding Answer, StringFormat=Answer — {0}}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Source}" Style="{StaticResource SecondaryText}" Margin="0,5,0,5" />
+                                    <Button HorizontalAlignment="Left" Command="{Binding DataContext.ToggleFlagCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                                <Setter Property="Content" Value="Flag question" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Flagged}" Value="True"><Setter Property="Content" Value="Remove flag" /></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+
+        <DockPanel Grid.Row="2" Margin="0,4,0,4">
+            <Button DockPanel.Dock="Right" Content="Stop" Style="{StaticResource LearningAction}" Command="{Binding StopCommand}"
+                    Visibility="{Binding IsGenerating, Converter={StaticResource BooleanToVisibility}}" />
+            <TextBlock Text="{Binding Status}" Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+        <Border Grid.Row="3" Padding="12" Margin="0,3,0,0">
+            <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ShowMcqSettings}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                        <DataTrigger Binding="{Binding ShowSaved}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel>
+                <StackPanel Style="{StaticResource ChatOnly}">
+                    <TextBox x:Name="Composer" Style="{StaticResource StudyField}" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}"
+                             MinHeight="38" MaxHeight="120" MaxLength="4000" AcceptsReturn="True" TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto" PreviewKeyDown="ComposerKeyDown" IsEnabled="{Binding CanGenerate}"
+                             AutomationProperties.Name="Ask a question about your study materials" />
+                    <TextBlock Text="AI can make mistakes. Verify important information." Style="{StaticResource SecondaryText}" Margin="0,5,0,7" />
+                    <WrapPanel>
+                        <Button Click="AttachFiles" AutomationProperties.Name="Attach File" Style="{StaticResource LearningAction}" IsEnabled="{Binding CanEdit}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5"
+                                      Data="M7,12 L14,5 C18,1 23,6 19,10 L10,19 C7,22 2,17 5,14 L13,6 C15,4 18,7 16,9 L9,16" Margin="0,0,6,0" />
+                                <TextBlock Text="Attach File" />
+                            </StackPanel>
+                        </Button>
+                        <Button Content="Send" Style="{StaticResource LearningPrimary}" Command="{Binding SendCommand}" IsEnabled="{Binding CanGenerate}" />
+                    </WrapPanel>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

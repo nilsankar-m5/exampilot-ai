@@ -22,6 +22,8 @@ public sealed partial class MainViewModel : ObservableObject
     public NavigationPage StorageSettings => Pages[4];
     public StudyViewModel? Study { get; }
     public AiConnectionViewModel? Ai { get; }
+    public LearningViewModel? Learning { get; }
+    [ObservableProperty] private bool isLearning;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsHome))]
@@ -33,10 +35,11 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool isSidebarExpanded = true;
 
-    public MainViewModel(StudyViewModel? study = null, AiConnectionViewModel? ai = null)
+    public MainViewModel(StudyViewModel? study = null, AiConnectionViewModel? ai = null, LearningViewModel? learning = null)
     {
         Study = study;
         Ai = ai;
+        Learning = learning;
         selectedPage = Pages[0];
     }
 
@@ -44,6 +47,29 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsSubjects => SelectedPage == Subjects;
     public bool IsStorage => SelectedPage == StorageSettings;
     public bool IsAiConnection => SelectedPage == AiConnection;
+
+    partial void OnSelectedPageChanged(NavigationPage value) => IsLearning = false;
+
+    [RelayCommand]
+    private async Task OpenLearningAsync()
+    {
+        if (Learning is null)
+            return;
+        IsLearning = true;
+        await Learning.OpenAsync();
+    }
+
+    [RelayCommand]
+    private async Task OpenSavedStudyLearningAsync()
+    {
+        if (Learning is null)
+            return;
+        await OpenLearningAsync();
+        await Learning.OpenSavedCommand.ExecuteAsync(null);
+    }
+
+    [RelayCommand]
+    private void CloseLearning() => IsLearning = false;
 
     [RelayCommand]
     private void ToggleSidebar() => IsSidebarExpanded = !IsSidebarExpanded;

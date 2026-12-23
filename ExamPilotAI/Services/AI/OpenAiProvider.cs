@@ -33,7 +33,7 @@ internal sealed class OpenAiProvider(HttpClient client, Uri endpoint, string? ke
         var body = new Dictionary<string, object>
         {
             ["model"] = model,
-            ["messages"] = new[] { new { role = "user", content = generation.Prompt } },
+            ["messages"] = generation.ChatMessages(),
             ["stream"] = true,
             [custom ? "max_tokens" : "max_completion_tokens"] = generation.MaxOutputTokens
         };

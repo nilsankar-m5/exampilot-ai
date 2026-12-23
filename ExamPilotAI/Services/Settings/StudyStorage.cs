@@ -11,6 +11,8 @@ public sealed class StudyStorage : IDisposable
     private readonly string locationFile;
     public string Folder { get; private set; }
     public StudyRepository Repository { get; private set; }
+    public LearningRepository Learning => new(new StudyDatabase(DatabasePath(Folder)));
+    public OfflinePracticeRepository Practice => new(new StudyDatabase(DatabasePath(Folder)), Repository);
 
     private StudyStorage(string folder, string locationFile, FileStream lease)
     {

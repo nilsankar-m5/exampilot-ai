@@ -82,7 +82,7 @@ internal static class AiConnectionValidator
     }
 }
 
-public sealed class AiSession(IAiProvider provider, AiProviderOption option, string model) : IDisposable
+public sealed class AiSession(IAiProvider provider, AiProviderOption option, string model, Uri? endpoint = null) : IDisposable
 {
     private readonly CancellationTokenSource lifetime = new();
     private readonly object gate = new();
@@ -90,6 +90,8 @@ public sealed class AiSession(IAiProvider provider, AiProviderOption option, str
 
     public AiProviderOption Provider { get; } = option;
     public string Model { get; } = model;
+    public Uri? Endpoint { get; } = endpoint;
+    public AiModelLimits Limits => provider.GetLimits(Model);
 
     public async IAsyncEnumerable<string> StreamAsync(AiGenerationRequest request,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)

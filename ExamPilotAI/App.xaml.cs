@@ -33,7 +33,8 @@ public partial class App : Application
             return;
         }
 
-        MainWindow = new MainWindow(study, new AiConnectionViewModel(AiSettingsStore.ForCurrentUser(), new AiProviderFactory()));
+        var ai = new AiConnectionViewModel(AiSettingsStore.ForCurrentUser(), new AiProviderFactory());
+        MainWindow = new MainWindow(study, ai, new LearningViewModel(storage!, ai, study));
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         MainWindow.Show();
     }

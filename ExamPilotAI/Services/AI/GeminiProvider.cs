@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 
@@ -6,6 +7,10 @@ namespace ExamPilotAI.Services.AI;
 
 internal sealed class GeminiProvider(HttpClient client, Uri endpoint, string key) : IAiProvider
 {
+    private readonly ConcurrentDictionary<string, AiModelLimits> limits = new(StringComparer.Ordinal);
+
+    public AiModelLimits GetLimits(string model) => limits.GetValueOrDefault(model) ?? new();
+
     public async Task<IReadOnlyList<string>?> ListModelsAsync(CancellationToken cancellationToken)
     {
         var models = new List<string>();
@@ -24,7 +29,11 @@ internal sealed class GeminiProvider(HttpClient client, Uri endpoint, string key
                 if (item.Text("name") is { } name && name.StartsWith("models/", StringComparison.Ordinal)
                     && item.Property("supportedGenerationMethods").Items()
                         .Any(method => method.ValueKind == JsonValueKind.String && method.GetString() == "generateContent"))
-                    models.Add(name["models/".Length..]);
+                {
+                    var id = name["models/".Length..];
+                    models.Add(id);
+                    limits[id] = new(TokenLimit(item.Property("inputTokenLimit")), TokenLimit(item.Property("outputTokenLimit")));
+                }
             }
             if (json.RootElement.Text("nextPageToken") is not { Length: > 0 } next)
                 return AiWire.Models(models);
@@ -45,11 +54,14 @@ internal sealed class GeminiProvider(HttpClient client, Uri endpoint, string key
         var config = new Dictionary<string, object> { ["maxOutputTokens"] = generation.MaxOutputTokens };
         if (generation.JsonOutput)
             config["responseMimeType"] = "application/json";
-        using var request = AuthorizedRequest($"models/{Uri.EscapeDataString(model)}:streamGenerateContent?alt=sse", new
+        var body = new Dictionary<string, object>
         {
-            contents = new[] { new { role = "user", parts = new[] { new { text = generation.Prompt } } } },
-            generationConfig = config
-        });
+            ["contents"] = new[] { new { role = "user", parts = new[] { new { text = generation.Prompt } } } },
+            ["generationConfig"] = config
+        };
+        if (generation.SystemInstruction is { Length: > 0 } instruction)
+            body["systemInstruction"] = new { parts = new[] { new { text = instruction } } };
+        using var request = AuthorizedRequest($"models/{Uri.EscapeDataString(model)}:streamGenerateContent?alt=sse", body);
         request.Headers.Accept.ParseAdd("text/event-stream");
         using var response = await AiWire.SendAsync(client, request, cancellationToken).ConfigureAwait(false);
         var finished = false;
@@ -85,4 +97,7 @@ internal sealed class GeminiProvider(HttpClient client, Uri endpoint, string key
         request.Headers.Add("x-goog-api-key", key);
         return request;
     }
+
+    private static int? TokenLimit(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var limit) && limit > 0 ? limit : null;
 }

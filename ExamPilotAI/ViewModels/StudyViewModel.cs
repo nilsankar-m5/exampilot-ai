@@ -7,16 +7,21 @@ using CommunityToolkit.Mvvm.Input;
 using ExamPilotAI.Models;
 using ExamPilotAI.Services.Documents;
 using ExamPilotAI.Services.Settings;
+using ExamPilotAI.Services.Study;
 using Microsoft.Data.Sqlite;
 
 namespace ExamPilotAI.ViewModels;
 
-public enum StudyScreen { Subjects, Edit, Workspace, Read, Paste, Url }
+public enum StudyScreen { Subjects, Edit, Workspace, Read, Topic, Paste, Url }
 
 public sealed partial class StudyViewModel(StudyStorage storage, IReadOnlyList<Subject> subjects) : ObservableObject
 {
+    internal OfflinePracticeViewModel CreatePracticeWorkspace() => new(storage, operation => RunAsync(operation, showProgress: false));
+
     [ObservableProperty] private IReadOnlyList<Subject> subjectList = subjects;
     [ObservableProperty] private IReadOnlyList<Material> materials = [];
+    [ObservableProperty] private IReadOnlyList<Material> managedMaterials = [];
+    [ObservableProperty] private IReadOnlyList<StudyChapter> chapters = [];
     [ObservableProperty] private IReadOnlyList<MaterialPage> pages = [];
     [ObservableProperty] private IReadOnlyList<SearchMatch> searchResults = [];
     [ObservableProperty] private StudyScreen screen;
@@ -27,12 +32,14 @@ public sealed partial class StudyViewModel(StudyStorage storage, IReadOnlyList<S
     [ObservableProperty] private string remarks = "";
     [ObservableProperty] private string input = "";
     [ObservableProperty] private string searchQuery = "";
+    [ObservableProperty] private string searchStatus = "";
     [ObservableProperty] private string status = "";
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private string folder = storage.Folder;
     [ObservableProperty] private string pendingImport = "";
     [ObservableProperty] private string storageStatus = "";
     [ObservableProperty] private string subjectFormTitle = "Add Subject";
+    [ObservableProperty] private int workspaceTab;
     private string[] pendingFiles = [];
     private long? editingId;
 
@@ -99,7 +106,10 @@ public sealed partial class StudyViewModel(StudyStorage storage, IReadOnlyList<S
         ActiveSubject = null;
         ActiveMaterial = null;
         ActivePage = null;
+        ClearTopicReader();
         Materials = [];
+        ManagedMaterials = [];
+        Chapters = [];
         Pages = [];
         SearchResults = [];
         ShowSubjects();
@@ -202,43 +212,74 @@ public sealed partial class StudyViewModel(StudyStorage storage, IReadOnlyList<S
     {
         pendingFiles = [];
         PendingImport = "";
-        var existing = SubjectList.FirstOrDefault(subject => subject.Name == "Sample Study")?.Id;
-        var sample = await Task.Run(async () =>
-        {
-            using var stream = DocumentImporter.OpenSample();
-            var bytes = await DocumentImporter.ReadLimitedAsync(stream, DocumentImporter.MaxPdfBytes);
-            var document = DocumentImporter.FromPdf(DocumentImporter.SampleName, bytes);
-            var id = existing ?? storage.Repository.SaveSubject(null, "Sample Study", "Original ExamPilot AI study material.");
-            return (SubjectId: id, Result: storage.Repository.AddMaterial(id, document));
-        });
+        var sample = await Task.Run(() => BundledStudySample.OpenAsync(storage.Repository));
         await RefreshSubjectsAsync();
         await LoadSubjectAsync(SubjectList.Single(subject => subject.Id == sample.SubjectId));
-        await ReadMaterialAsync(Materials.Single(material => material.Id == sample.Result.MaterialId), null);
+        if (!Materials.Any(material => material.Id == sample.MaterialId))
+            Status = "The bundled sample was removed from this subject.";
     });
 
     public Task DownloadSampleAsync(string path) => RunAsync(async () =>
     {
-        await Task.Run(async () =>
-        {
-            using var sample = DocumentImporter.OpenSample();
-            var temporary = Path.Combine(Path.GetDirectoryName(path)!, $".exampilot-sample-{Guid.NewGuid():N}.tmp");
-            try
-            {
-                await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write,
-                    FileShare.None, 81920, useAsync: true))
-                {
-                    await sample.CopyToAsync(output);
-                }
-                File.Move(temporary, path);
-            }
-            finally
-            {
-                try { File.Delete(temporary); }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-            }
-        });
+        await Task.Run(() => BundledStudySample.ExportAsync(path));
         Status = "Sample PDF saved.";
+    });
+
+    public Task RenameChapterAsync(long id, string title) =>
+        EditOutlineAsync(() => storage.Repository.RenameChapter(id, title));
+
+    public Task RenameTopicAsync(long id, string title) =>
+        EditOutlineAsync(() => storage.Repository.RenameTopic(id, title));
+
+    public Task AddTopicAsync(long chapterId, string title, long? sourceId, StudySourceSpan? span) =>
+        EditOutlineAsync(() => storage.Repository.AddTopic(chapterId, title, span is { } selected ? [selected] : [], sourceId));
+
+    public Task AddChapterAsync(string title) =>
+        EditOutlineAsync(() => storage.Repository.AddChapter(ActiveSubject!.Id, title));
+
+    public Task DeleteChapterAsync(long chapterId) =>
+        EditOutlineAsync(() => storage.Repository.DeleteChapter(ActiveSubject!.Id, chapterId));
+
+    public Task DeleteTopicAsync(long topicId) =>
+        EditOutlineAsync(() => storage.Repository.DeleteTopic(ActiveSubject!.Id, topicId));
+
+    public Task RemoveMaterialAsync(Material material, bool deleteCopy, bool confirmed) => RunAsync(async () =>
+    {
+        if (ActiveSubject is not { } subject || !confirmed)
+            return;
+        if (LearningIsBusy?.Invoke() == true)
+        {
+            Status = "Wait for the current AI Learning activity to finish before removing material.";
+            return;
+        }
+
+        await PersistTopicNoteAsync();
+        var changed = await Task.Run(() => deleteCopy
+            ? storage.Repository.DeleteStoredCopy(subject.Id, material.Id, confirmed)
+            : storage.Repository.RemoveFromSubject(subject.Id, material.Id));
+        await RefreshAfterImportAsync(subject.Id);
+        ClearTopicReader();
+        Status = !changed ? "The requested change was already applied."
+            : deleteCopy ? "The stored copy was deleted." : "Material removed from active study.";
+    });
+
+    public async Task<IReadOnlyList<MaterialPage>> ReadOutlinePagesAsync(long materialId)
+    {
+        IReadOnlyList<MaterialPage> pages = [];
+        await RunAsync(async () => pages = await Task.Run(() => storage.Repository.ReadPages(materialId)));
+        return pages;
+    }
+
+    private Task EditOutlineAsync(Action update) => RunAsync(async () =>
+    {
+        if (ActiveSubject is not { } subject)
+            return;
+        await PersistTopicNoteAsync();
+        await Task.Run(update);
+        Chapters = await Task.Run(() => storage.Repository.ListChapters(subject.Id));
+        ClearTopicReader();
+        await RefreshSubjectsAsync();
+        Status = "Outline saved.";
     });
 
     [RelayCommand]
@@ -264,12 +305,25 @@ public sealed partial class StudyViewModel(StudyStorage storage, IReadOnlyList<S
             return;
         var query = SearchQuery.Trim();
         SearchResults = await Task.Run(() => storage.Repository.Search(subject.Id, query));
-        if (query.Length > 0 && SearchResults.Count == 0)
-            Status = "No matching passages in this subject.";
+        SearchStatus = query.Length > 0 && SearchResults.Count == 0 ? "No matching passages in this subject." : "";
     });
+
+    partial void OnSearchQueryChanged(string value)
+    {
+        SearchResults = [];
+        SearchStatus = "";
+    }
+
+    internal Func<bool>? LearningIsBusy { get; set; }
 
     public Task ChangeFolderAsync(string newFolder) => RunAsync(async () =>
     {
+        if (LearningIsBusy?.Invoke() == true)
+        {
+            StorageStatus = "Wait for the learning workspace to finish before changing storage.";
+            return;
+        }
+        await PersistTopicNoteAsync();
         await Task.Run(() => storage.MigrateTo(newFolder));
         Folder = storage.Folder;
         StorageStatus = "Storage location verified. The previous copy was preserved.";
@@ -293,10 +347,14 @@ public sealed partial class StudyViewModel(StudyStorage storage, IReadOnlyList<S
 
     private async Task LoadSubjectAsync(Subject subject)
     {
-        Materials = await Task.Run(() => storage.Repository.ListMaterials(subject.Id));
+        await PersistTopicNoteAsync();
+        await RefreshStructureAsync(subject.Id);
+        ClearTopicReader();
         ActiveSubject = subject;
         SearchQuery = "";
         SearchResults = [];
+        SearchStatus = "";
+        WorkspaceTab = 0;
         ShowWorkspace();
     }
 
@@ -304,11 +362,20 @@ public sealed partial class StudyViewModel(StudyStorage storage, IReadOnlyList<S
     {
         await RefreshSubjectsAsync();
         ActiveSubject = SubjectList.Single(subject => subject.Id == id);
-        Materials = await Task.Run(() => storage.Repository.ListMaterials(id));
+        await RefreshStructureAsync(id);
         SearchResults = [];
+        SearchStatus = "";
     }
 
-    private async Task RunAsync(Func<Task> action, bool storageAction = false)
+    private async Task RefreshStructureAsync(long id)
+    {
+        var combined = await Task.Run(() => (storage.Repository.ListMaterials(id, includeRemoved: true), storage.Repository.ListChapters(id)));
+        ManagedMaterials = combined.Item1;
+        Materials = ManagedMaterials.Where(material => !material.IsRemoved).ToArray();
+        Chapters = combined.Item2;
+    }
+
+    private async Task RunAsync(Func<Task> action, bool storageAction = false, bool showProgress = true)
     {
         if (IsBusy)
             return;
@@ -316,7 +383,7 @@ public sealed partial class StudyViewModel(StudyStorage storage, IReadOnlyList<S
         if (storageAction)
             StorageStatus = "Copying and verifying the library…";
         else
-            Status = "Working…";
+            Status = showProgress ? "Working…" : "";
         try
         {
             await action();
