@@ -106,7 +106,17 @@
 
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="32,28,32,32">
-                <TextBlock Text="{Binding SelectedPage.Title}" Style="{StaticResource PageTitle}" />
+                <TextBlock Text="{Binding SelectedPage.Title}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource PageTitle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSubjects}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
                 <ContentControl Margin="0,10,0,0" HorizontalContentAlignment="Stretch">
                     <ContentControl.Style>
                         <Style TargetType="ContentControl">
@@ -125,6 +135,24 @@
                                         <Setter.Value>
                                             <DataTemplate>
                                                 <views:HomeView />
+                                            </DataTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsSubjects}" Value="True">
+                                    <Setter Property="ContentTemplate">
+                                        <Setter.Value>
+                                            <DataTemplate>
+                                                <views:StudyView DataContext="{Binding Study}" />
+                                            </DataTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsStorage}" Value="True">
+                                    <Setter Property="ContentTemplate">
+                                        <Setter.Value>
+                                            <DataTemplate>
+                                                <views:StorageView DataContext="{Binding Study}" />
                                             </DataTemplate>
                                         </Setter.Value>
                                     </Setter>

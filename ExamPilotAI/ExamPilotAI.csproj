@@ -12,6 +12,9 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
+    <EmbeddedResource Include="../samples/SampleStudyMaterial.pdf" LogicalName="ExamPilotAI.SampleStudyMaterial.pdf" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,240 @@
+<UserControl x:Class="ExamPilotAI.Views.StudyView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:ExamPilotAI.ViewModels">
+    <UserControl.Resources>
+        <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Margin" Value="0,0,8,6" />
+        </Style>
+        <Style x:Key="PrimaryAction" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+            <Setter Property="Margin" Value="0,0,8,6" />
+        </Style>
+
+        <DataTemplate x:Key="SubjectList">
+            <StackPanel>
+                <TextBlock Text="My Subjects" Style="{StaticResource PageTitle}" />
+                <TextBlock Text="All your subjects and study materials." Style="{StaticResource SecondaryText}" Margin="0,8,0,12" />
+                <Button Content="+ Add Subject" HorizontalAlignment="Right" Style="{StaticResource PrimaryAction}"
+                        Command="{Binding EditSubjectCommand}" />
+                <StackPanel Margin="0,6,0,8">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding PendingImport}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <TextBlock Text="{Binding PendingImport}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                    <Button Content="Cancel import" HorizontalAlignment="Left" Style="{StaticResource Action}"
+                            Command="{Binding ShowSubjectsCommand}" />
+                </StackPanel>
+                <ItemsControl x:Name="SubjectCards" ItemsSource="{Binding SubjectList}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Card}" Width="230" Margin="0,0,12,12">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock Text="{Binding MaterialCountLabel}" Style="{StaticResource SecondaryText}" Margin="0,5,0,16" />
+                                    <Button Content="Open Subject" HorizontalAlignment="Left" Style="{StaticResource Action}"
+                                            Command="{Binding DataContext.OpenSubjectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="Add a subject to start organizing your study materials.">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasItems, ElementName=SubjectCards}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="SubjectForm">
+            <StackPanel>
+                <TextBlock Text="{Binding SubjectFormTitle}" Style="{StaticResource PageTitle}" Margin="0,0,0,16" />
+                <Border Style="{StaticResource Card}" MaxWidth="780" HorizontalAlignment="Stretch">
+                    <StackPanel>
+                        <TextBlock Text="Subject details" Style="{StaticResource SectionTitle}" Margin="0,0,0,16" />
+                        <Label Content="Subject name (required)" Target="{Binding ElementName=SubjectName}" Padding="0,0,0,5" />
+                        <TextBox x:Name="SubjectName" Style="{StaticResource StudyField}" MaxLength="120"
+                                 Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,14" />
+                        <Label Content="Remarks (optional)" Target="{Binding ElementName=Remarks}" Padding="0,0,0,5" />
+                        <TextBox x:Name="Remarks" Style="{StaticResource StudyField}" MaxLength="2000" TextWrapping="Wrap"
+                                 AcceptsReturn="True" Text="{Binding Remarks, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,16" />
+                        <WrapPanel>
+                            <Button Content="Save Subject" Style="{StaticResource PrimaryAction}" Command="{Binding SaveSubjectCommand}" />
+                            <Button Content="Cancel" Style="{StaticResource Action}" Command="{Binding CancelFormCommand}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="SubjectWorkspace">
+            <StackPanel AllowDrop="True" DragOver="PreviewFiles" Drop="DropFiles">
+                <TextBlock Text="Subject Workspace" Style="{StaticResource PageTitle}" />
+                <TextBlock Text="{Binding ActiveSubject.Name}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                <TextBlock Text="{Binding ActiveSubject.Remarks}" Style="{StaticResource SecondaryText}" Margin="0,4,0,12" />
+                <WrapPanel Margin="0,0,0,10">
+                    <Button Content="Back" Style="{StaticResource Action}" Command="{Binding ShowSubjectsCommand}" />
+                    <Button Content="Upload Files" Style="{StaticResource PrimaryAction}" Click="BrowseFiles" />
+                    <Button Content="Paste Text" Style="{StaticResource Action}" Command="{Binding StartPasteCommand}" />
+                    <Button Content="Import URL" Style="{StaticResource Action}" Command="{Binding StartUrlCommand}" />
+                    <Button Content="Edit Subject" Style="{StaticResource Action}" Command="{Binding EditSubjectCommand}"
+                            CommandParameter="{Binding ActiveSubject}" />
+                    <Button Content="Delete Subject" Style="{StaticResource Action}" Click="DeleteSubject" />
+                </WrapPanel>
+                <DockPanel Margin="0,0,0,12">
+                    <Button DockPanel.Dock="Right" Content="Search" Style="{StaticResource SecondaryButton}"
+                            Command="{Binding SearchCommand}" Margin="8,0,0,0" />
+                    <TextBox AutomationProperties.Name="Search subject materials" Style="{StaticResource StudyField}"
+                             MaxLength="200" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding SearchResults}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Content="{Binding Heading}" Style="{StaticResource Action}"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                    Command="{Binding DataContext.OpenSearchMatchCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl x:Name="MaterialCards" ItemsSource="{Binding Materials}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Read" VerticalAlignment="Center"
+                                            Style="{StaticResource SecondaryButton}" Margin="12,0,0,0"
+                                            Command="{Binding DataContext.ReadCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Kind}" Style="{StaticResource SecondaryText}" Margin="0,5,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="Upload or drop a PDF or plain-text file, paste notes, or import a public URL.">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasItems, ElementName=MaterialCards}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="ReadingWorkspace">
+            <StackPanel>
+                <TextBlock Text="Reading Workspace" Style="{StaticResource PageTitle}" />
+                <TextBlock Text="{Binding ActiveSubject.Name}" Style="{StaticResource SecondaryText}" Margin="0,8,0,12" />
+                <Button Content="Back to subject" HorizontalAlignment="Left" Style="{StaticResource Action}"
+                        Command="{Binding ShowWorkspaceCommand}" Margin="0,0,0,12" />
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding ActiveMaterial.Name}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ActiveMaterial.SourceUrl}" Style="{StaticResource SecondaryText}" Margin="0,4,0,8" />
+                        <ComboBox ItemsSource="{Binding Pages}" DisplayMemberPath="Heading" SelectedItem="{Binding ActivePage, Mode=OneWay}"
+                                  SelectionChanged="SelectReadingPage"
+                                  AutomationProperties.Name="Document page" HorizontalAlignment="Left" MinWidth="130" Margin="0,0,0,10" />
+                        <TextBox Text="{Binding ActivePage.ReadableText, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                                 BorderThickness="0" Padding="0,8,8,8" Background="Transparent" FontSize="16"
+                                 MinHeight="155" MaxHeight="550" VerticalScrollBarVisibility="Auto"
+                                 AutomationProperties.Name="Extracted study material" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="PasteForm">
+            <StackPanel>
+                <TextBlock Text="Paste Text" Style="{StaticResource PageTitle}" Margin="0,0,0,16" />
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <Label Content="Title (optional)" Target="{Binding ElementName=PasteTitle}" Padding="0,0,0,5" />
+                        <TextBox x:Name="PasteTitle" Style="{StaticResource StudyField}" MaxLength="180"
+                                 Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" />
+                        <Label Content="Study text" Target="{Binding ElementName=PasteText}" Padding="0,0,0,5" />
+                        <TextBox x:Name="PasteText" Style="{StaticResource StudyField}" AcceptsReturn="True" TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto" Height="180" MaxLength="2000000"
+                                 Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,14" />
+                        <WrapPanel>
+                            <Button Content="Import Text" Style="{StaticResource PrimaryAction}" Command="{Binding ImportPasteCommand}" />
+                            <Button Content="Cancel" Style="{StaticResource Action}" Command="{Binding CancelFormCommand}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="UrlForm">
+            <StackPanel>
+                <TextBlock Text="Import URL" Style="{StaticResource PageTitle}" Margin="0,0,0,16" />
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <Label Content="Public HTTP or HTTPS URL" Target="{Binding ElementName=ImportUrl}" Padding="0,0,0,5" />
+                        <TextBox x:Name="ImportUrl" Style="{StaticResource StudyField}" MaxLength="4096"
+                                 Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" />
+                        <TextBlock Text="Import Page will request this address and save a local copy of the study material."
+                                   Style="{StaticResource SecondaryText}" Margin="0,0,0,14" />
+                        <WrapPanel>
+                            <Button Content="Import Page" Style="{StaticResource PrimaryAction}" Command="{Binding ImportUrlCommand}" />
+                            <Button Content="Cancel" Style="{StaticResource Action}" Command="{Binding CancelFormCommand}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock Text="{Binding Status}" AutomationProperties.LiveSetting="Polite" Margin="0,0,0,10">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Status}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <ContentControl Content="{Binding}" HorizontalContentAlignment="Stretch">
+            <ContentControl.Style>
+                <Style TargetType="ContentControl">
+                    <Setter Property="ContentTemplate" Value="{StaticResource SubjectList}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsBusy}" Value="True"><Setter Property="IsEnabled" Value="False" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Screen}" Value="{x:Static vm:StudyScreen.Edit}"><Setter Property="ContentTemplate" Value="{StaticResource SubjectForm}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Screen}" Value="{x:Static vm:StudyScreen.Workspace}"><Setter Property="ContentTemplate" Value="{StaticResource SubjectWorkspace}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Screen}" Value="{x:Static vm:StudyScreen.Read}"><Setter Property="ContentTemplate" Value="{StaticResource ReadingWorkspace}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Screen}" Value="{x:Static vm:StudyScreen.Paste}"><Setter Property="ContentTemplate" Value="{StaticResource PasteForm}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Screen}" Value="{x:Static vm:StudyScreen.Url}"><Setter Property="ContentTemplate" Value="{StaticResource UrlForm}" /></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ContentControl.Style>
+        </ContentControl>
+    </StackPanel>
+</UserControl>

@@ -94,6 +94,14 @@
         <Setter Property="Padding" Value="20" />
     </Style>
 
+    <Style TargetType="TextBox" x:Key="StudyField">
+        <Setter Property="Background" Value="{StaticResource BackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+        <Setter Property="Padding" Value="9,7" />
+        <Setter Property="MinHeight" Value="36" />
+    </Style>
+
     <Style TargetType="Button" x:Key="SecondaryButton">
         <Setter Property="Background" Value="{StaticResource CardBrush}" />
         <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />

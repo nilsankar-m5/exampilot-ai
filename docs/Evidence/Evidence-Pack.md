@@ -183,4 +183,36 @@ Conserve Codex usage.
 
 The developer confirmed manual verification and accepted the expanded sidebar, 64-DIP collapsed sidebar, navigation, About modal, and version `1.0.0`. The developer authorized committing the reviewed M1 changes and pushing to `origin/main` with the message `feat: complete M1 application foundation and UI refinement`. The accepted build and six passing tests above are the verification baseline for this documentation and Git review.
 
-Both UI refinement prompts and their observed implementation and verification results are recorded above. Full session exports and any interface-only usage metrics remain pending for submission. The M1 commit identifier and live remote check are recorded in the Git history and completion report.
+Both UI refinement prompts and their observed implementation and verification results are recorded above. Full session exports and any interface-only usage metrics remain pending for submission. The M1 implementation commit was `7a8b8f5f757acc985afe0873e982e5facd177738`. A direct GitHub branch check matched local `main` and the working tree was clean at M1 completion.
+
+## M2 study workspace and storage
+
+**Starting commit** `7a8b8f5f757acc985afe0873e982e5facd177738` on clean `main` tracking `origin/main`.
+
+- Added subject creation, editing and confirmed deletion, subject cards, material lists and offline reading with PDF page selection. Home browsing and drag-and-drop let the user choose an existing or new subject. Try Sample opens the bundled two-page PDF through the normal import path. Download Sample PDF copies it to a new file without overwriting an existing destination.
+- Added PDF, plain-text file, pasted-text and explicit public URL imports. PDF imports enforce 25 MiB and 300 pages. Plain text and HTML are limited to 2 MiB. PDF extraction stores real page numbers and reports documents with no extractable text. Public URL import uses bounded, direct GET requests, checks redirects, connects only to validated public IP addresses, and stores HTML as untrusted source bytes plus extracted reading text.
+- Migrated SQLite schema version 1 to 2 transactionally. Managed source bytes live in SQLite alongside separate page text and indexed chunks so import and subject deletion commit together. SHA-256 detects duplicate content within a subject. FTS5 ranks up to five subject-scoped passages with stable chunk IDs and PDF page references. Chunk sizing uses approximately four characters per token.
+- Added Storage Settings with the current folder, Explorer integration and local folder migration. SQLite's backup API captures a consistent snapshot. Integrity and foreign-key checks precede publishing the migrated copy and switching the location pointer. The previous library is preserved, and the app serializes storage use through a per-user lease. Backup and restore UI remains outside M2.
+- Verified compatible runtime assets and upstream license terms for [PdfPig 0.1.16](https://www.nuget.org/packages/PdfPig/0.1.16) under Apache-2.0 and [HtmlAgilityPack 1.13.1](https://www.nuget.org/packages/HtmlAgilityPack/1.13.1) under MIT. The existing [bundled SQLite provider](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/custom-versions) includes FTS5, verified by the integration tests. ReportLab was used only to author the sample PDF from original project content.
+
+### M2 verification
+
+| Command | Observed result |
+| --- | --- |
+| `dotnet restore ExamPilotAI.slnx --packages .\obj\packages --disable-build-servers` | Restored both projects with the new application dependencies. |
+| `dotnet build ExamPilotAI.slnx --no-restore --disable-build-servers` | Final build succeeded with 0 warnings and 0 errors. App version remained `1.0.0`. |
+| `dotnet test ExamPilotAI.slnx --no-build --no-restore --disable-build-servers` | Final run passed 14 tests, with 0 failed and 0 skipped. Coverage included version 1 migration, restart persistence, SHA-256 deduplication, FTS5, storage relocation and source retention, invalid and textless PDFs, export safety, mocked URL access and redirect failures, malformed HTML, and WPF sample reading and page switching. |
+| `pdftoppm -r 85 -png samples/SampleStudyMaterial.pdf obj/exampilot-sample-m2` | Rendered two pages, both inspected visually. Poppler reported display-font notices for Symbol and ArialUnicode, with no visible layout defect on either page. PdfPig extracted both pages in the automated suite. |
+| `git diff --check` | Passed. Git reported line-ending normalization notices. |
+
+The first WPF smoke run failed to find the reader content, and a focused rerun showed empty page text. Updating the page selector to ignore initialization-time empty selection resolved the failure. The final test checks that Try Sample displays the first page and can switch to the second.
+
+Codex verified URL behavior with mocked HTTP responses and address validation. The developer approved M2 implementation and manual verification upon handoff. No per-scenario manual results were provided. Scanned PDFs require extractable text, and the reader displays extracted text with page references.
+
+Codex used PowerShell, Git, local UI reference inspection, official dependency lookup, file editing, .NET build and test tools, and PDF generation and rendering. Session ID, exact session timing, model, reasoning effort, rationale and token usage are Not available in this record. Preserve the complete interaction export for submission.
+
+### M2 manual acceptance and Git approval
+
+The developer authorized the reviewed M2 implementation and evidence commit, `feat: complete M2 study workspace and persistent storage`, and its push to `origin/main`. The build and 14 passing tests above are the verification baseline for this documentation and Git review. The bundled original sample is the only study document in the M2 commit scope. The completion report records the implementation hash and GitHub synchronization result.
+
+The first staged whitespace check treated the sample PDF as text and flagged its PDF cross-reference padding. The sample is now marked binary in Git to preserve the verified PDF bytes across checkouts.

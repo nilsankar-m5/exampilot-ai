@@ -5,7 +5,7 @@ namespace ExamPilotAI.Data;
 
 public sealed class StudyDatabase(string databasePath)
 {
-    private const int SchemaVersion = 1;
+    private const int SchemaVersion = 2;
 
     public static string GetDefaultPath()
     {
@@ -62,6 +62,12 @@ public sealed class StudyDatabase(string databasePath)
                 );
                 PRAGMA user_version = 1;
                 """;
+            command.ExecuteNonQuery();
+        }
+
+        if (version < 2)
+        {
+            command.CommandText = Migrations.AddStudyWorkspace.Sql;
             command.ExecuteNonQuery();
         }
 

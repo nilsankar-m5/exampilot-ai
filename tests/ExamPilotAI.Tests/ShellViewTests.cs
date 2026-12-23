@@ -1,10 +1,13 @@
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using ExamPilotAI.Views;
+using ExamPilotAI.Services.Settings;
+using ExamPilotAI.ViewModels;
 using Xunit;
 using IconPath = System.Windows.Shapes.Path;
 
@@ -37,7 +40,10 @@ public sealed class ShellViewTests
     {
         var app = new App();
         app.InitializeComponent();
-        var shell = new MainWindow();
+        var temp = Directory.CreateTempSubdirectory("ExamPilotShell-");
+        using var storage = StudyStorage.Open(Path.Combine(temp.FullName, "Library"), Path.Combine(temp.FullName, "Settings"));
+        var study = new StudyViewModel(storage, storage.Repository.ListSubjects());
+        var shell = new MainWindow(study);
         try
         {
             shell.Show();
@@ -85,7 +91,28 @@ public sealed class ShellViewTests
             navigation.SelectedIndex = 1;
             shell.UpdateLayout();
             Assert.Contains(Descendants(shell).OfType<TextBlock>(), text =>
-                text.Text.StartsWith("Subject management", StringComparison.Ordinal));
+                text.Text == "All your subjects and study materials.");
+
+            navigation.SelectedIndex = 0;
+            shell.UpdateLayout();
+            var sample = Assert.Single(Descendants(shell).OfType<Button>(), button => Equals(button.Content, "Try Sample"));
+            sample.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            WaitForLayout(() => !study.IsBusy, shell.Dispatcher);
+            shell.UpdateLayout();
+            Assert.Equal(StudyScreen.Read, study.Screen);
+            Assert.Equal(1, navigation.SelectedIndex);
+            var studyView = Assert.Single(Descendants(shell).OfType<StudyView>());
+            Assert.Same(study, studyView.DataContext);
+            WaitForLayout(() => Descendants(studyView).OfType<TextBox>().Any(box => box.Text.Length > 0), shell.Dispatcher);
+            var reader = Assert.Single(Descendants(studyView).OfType<TextBox>());
+            Assert.Contains("Ratios", reader.Text);
+            var pageChooser = Assert.Single(Descendants(studyView).OfType<ComboBox>());
+            pageChooser.SelectedIndex = 1;
+            Assert.Contains("Successive Changes", reader.Text);
+            navigation.SelectedIndex = 4;
+            shell.UpdateLayout();
+            Assert.Contains(Descendants(shell).OfType<TextBox>(), box => box.Text == storage.Folder);
+            navigation.SelectedIndex = 1;
 
             AboutWindow? dialog = null;
             string? displayedVersion = null;
@@ -114,6 +141,8 @@ public sealed class ShellViewTests
         {
             shell.Close();
             app.Shutdown();
+            storage.Dispose();
+            temp.Delete(recursive: true);
         }
     }
 
@@ -122,12 +151,18 @@ public sealed class ShellViewTests
 
     private static void WaitForSidebarWidth(Border sidebar, double width)
     {
+        WaitForLayout(() => Math.Abs(sidebar.ActualWidth - width) < 0.05, sidebar.Dispatcher);
+        Assert.Equal(width, sidebar.ActualWidth, precision: 1);
+    }
+
+    private static void WaitForLayout(Func<bool> ready, Dispatcher dispatcher)
+    {
         var frame = new DispatcherFrame();
         var stopwatch = Stopwatch.StartNew();
-        var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(20) };
+        var timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromMilliseconds(20) };
         timer.Tick += (_, _) =>
         {
-            if (Math.Abs(sidebar.ActualWidth - width) < 0.05 || stopwatch.Elapsed >= TimeSpan.FromSeconds(2))
+            if (ready() || stopwatch.Elapsed >= TimeSpan.FromSeconds(5))
                 frame.Continue = false;
         };
         timer.Start();
@@ -140,7 +175,7 @@ public sealed class ShellViewTests
             timer.Stop();
         }
 
-        Assert.Equal(width, sidebar.ActualWidth, precision: 1);
+        Assert.True(ready(), "The expected WPF state was not reached.");
     }
 
     private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)

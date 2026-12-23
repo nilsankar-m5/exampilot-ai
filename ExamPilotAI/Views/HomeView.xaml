@@ -18,20 +18,21 @@
             <StackPanel>
                 <TextBlock Text="Study Workspace" Style="{StaticResource SectionTitle}" />
                 <TextBlock Text="Organize study materials by subject." Style="{StaticResource SecondaryText}" Margin="0,6,0,0" />
-                <Border Style="{StaticResource UploadArea}">
+                <Border Style="{StaticResource UploadArea}" AllowDrop="True" DragOver="PreviewFiles" Drop="DropFiles">
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="PDF upload" Style="{StaticResource SectionTitle}" TextAlignment="Center" />
-                        <TextBlock Text="File browsing and drag-and-drop are coming in the study workspace milestone."
+                        <TextBlock Text="Drop your PDF here" Style="{StaticResource SectionTitle}" TextAlignment="Center" />
+                        <TextBlock Text="Or browse for a PDF or plain-text file."
                                    Style="{StaticResource SecondaryText}" TextAlignment="Center" Margin="0,8,0,0" />
                     </StackPanel>
                 </Border>
                 <WrapPanel>
-                    <Button Content="Browse Files" Style="{StaticResource PrimaryButton}" IsEnabled="False" Margin="0,0,8,4" />
+                    <Button Content="Browse Files" Style="{StaticResource PrimaryButton}" Click="BrowseFiles" Margin="0,0,8,4" />
                     <Button Content="My Subjects" Style="{StaticResource SecondaryButton}" Margin="0,0,8,4"
                             Command="{Binding NavigateCommand}" CommandParameter="{Binding Subjects}" />
-                    <Button Content="Try Sample" Style="{StaticResource SecondaryButton}" IsEnabled="False" Margin="0,0,8,4" />
-                    <Button Content="Download Sample PDF" Style="{StaticResource SecondaryButton}" IsEnabled="False" Margin="0,0,0,4" />
+                    <Button Content="Try Sample" Style="{StaticResource SecondaryButton}" Click="TrySample" Margin="0,0,8,4" />
+                    <Button Content="Download Sample PDF" Style="{StaticResource SecondaryButton}" Click="DownloadSample" Margin="0,0,0,4" />
                 </WrapPanel>
+                <TextBlock Text="{Binding Study.Status}" Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
         </Border>
         <Border Style="{StaticResource HomeCard}" Margin="0,20,0,0">

@@ -1,31 +1,45 @@
 using System.IO;
 using System.Windows;
-using ExamPilotAI.Data;
+using ExamPilotAI.Services.Settings;
+using ExamPilotAI.ViewModels;
 using Microsoft.Data.Sqlite;
 
 namespace ExamPilotAI;
 
 public partial class App : Application
 {
+    private StudyStorage? storage;
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
+        StudyViewModel study;
         try
         {
-            await Task.Run(() => new StudyDatabase(StudyDatabase.GetDefaultPath()).Initialize());
+            study = await Task.Run(() =>
+            {
+                storage = StudyStorage.Open();
+                return new StudyViewModel(storage, storage.Repository.ListSubjects());
+            });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException or InvalidOperationException)
         {
             MessageBox.Show(
-                $"ExamPilot AI could not open its local database in Documents.\n\n{ex.Message}",
+                $"ExamPilot AI could not open its local study library.\n\n{ex.Message}",
                 "ExamPilot AI", MessageBoxButton.OK, MessageBoxImage.Warning);
             Shutdown(1);
             return;
         }
 
-        MainWindow = new MainWindow();
+        MainWindow = new MainWindow(study);
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         MainWindow.Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        storage?.Dispose();
+        base.OnExit(e);
     }
 }
