@@ -17,7 +17,7 @@ public sealed class PublicUrlImporterTests
             Assert.EndsWith("srsearch=A%26B", uri.AbsoluteUri);
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("""{"query":{"search":[{"pageid":42,"title":"Example","snippet":"<b>Study</b> excerpt","url":"file:///bad"}]}}""")
+                Content = new StringContent("""{"query":{"search":[{"pageid":42,"title":"A&B Example","snippet":"<b>Study</b> excerpt","url":"file:///bad"}]}}""")
             };
         }));
         var page = Assert.Single(await ExamPilotAI.Services.AI.Wikipedia.SearchAsync("A&B", TestContext.Current.CancellationToken, client));
@@ -96,6 +96,58 @@ public sealed class PublicUrlImporterTests
             Content = new StringContent(nested, System.Text.Encoding.UTF8, "text/html")
         }));
         await Assert.ThrowsAsync<InvalidDataException>(() => PublicUrlImporter.ImportAsync("https://example.com/", client));
+    }
+
+    [Theory]
+    [InlineData("What is photosynthesis and why is it important?", "photosynthesis")]
+    [InlineData("Explain the principles of management in simple terms for my exam.", "principles of management")]
+    public async Task RefinesAndFiltersAfterOneRetry(string question, string topic)
+    {
+        var calls = 0;
+        using var client = new HttpClient(new StubHandler(uri =>
+        {
+            Assert.EndsWith("srsearch=" + Uri.EscapeDataString(topic), uri.AbsoluteUri);
+            if (++calls == 1) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent($$$"""{"query":{"search":[{"pageid":1,"title":"Anime","snippet":"Unrelated"},{"pageid":2,"title":"{{{topic}}} (disambiguation)","snippet":"Index"},{"pageid":3,"title":"{{{topic}}}","snippet":"Study excerpt"}]}}""")
+            };
+        }));
+        var page = Assert.Single(await ExamPilotAI.Services.AI.Wikipedia.SearchAsync(question, TestContext.Current.CancellationToken, client));
+        Assert.Equal(2, calls);
+        Assert.Empty(ExamPilotAI.Services.AI.LearningPrompt.RenderCitations("No marker", [page]).References);
+        Assert.Contains(topic, ExamPilotAI.Services.AI.LearningPrompt.RenderCitations("[[SRC:w3]]", [page]).References);
+    }
+
+    [Theory]
+    [InlineData(429, 2)]
+    [InlineData(503, 2)]
+    [InlineData(403, 1)]
+    public async Task RetryIsBounded(int status, int expected)
+    {
+        int calls = 0;
+        using var client = new HttpClient(new StubHandler(_ =>
+        {
+            calls++;
+            return new HttpResponseMessage((HttpStatusCode)status);
+        }));
+        await Assert.ThrowsAsync<HttpRequestException>(() => ExamPilotAI.Services.AI.Wikipedia.SearchAsync("Physics", TestContext.Current.CancellationToken, client));
+        Assert.Equal(expected, calls);
+    }
+
+    [Fact]
+    public async Task StopPreventsRetry()
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        int calls = 0;
+        using var client = new HttpClient(new StubHandler(_ =>
+        {
+            calls++;
+            stop.Cancel();
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        }));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ExamPilotAI.Services.AI.Wikipedia.SearchAsync("Physics", stop.Token, client));
+        Assert.Equal(1, calls);
     }
 
     private sealed class StubHandler(Func<Uri, HttpResponseMessage> respond) : HttpMessageHandler

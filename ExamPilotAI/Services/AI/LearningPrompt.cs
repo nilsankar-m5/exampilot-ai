@@ -88,10 +88,6 @@ internal static partial class LearningPrompt
             cited.Add(index);
             return $"[{index + 1}]";
         });
-        // Keep the actual research links with this turn even if the provider omitted citation markers.
-        for (var i = 0; i < sources.Count; i++)
-            if (sources[i].Key.StartsWith("web", StringComparison.Ordinal) || sources[i].Name.StartsWith("Wikipedia: ", StringComparison.Ordinal))
-                cited.Add(i);
         var labels = string.Join(Environment.NewLine, cited.Select(index => $"[{index + 1}] {sources[index].Label}"));
         return (text, labels);
     }

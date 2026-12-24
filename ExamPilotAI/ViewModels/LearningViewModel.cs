@@ -297,7 +297,7 @@ public sealed partial class LearningViewModel : ObservableObject
 
     private async Task SearchSourcesAsync(string question)
     {
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        using var stop = new CancellationTokenSource();
         generation = stop;
         IsBusy = IsGenerating = true;
         SearchResults = [];
@@ -307,7 +307,11 @@ public sealed partial class LearningViewModel : ObservableObject
             SearchResults = await SearchWikipedia(question, stop.Token);
             Status = SearchResults.Count == 0 ? "No matches. Try a different query." : "Sources found.";
         }
-        catch (OperationCanceledException) { Status = "Search stopped or timed out."; }
+        catch (OperationCanceledException) { Status = stop.IsCancellationRequested ? "Search stopped." : "Wikipedia timed out. Try again."; }
+        catch (System.Net.Http.HttpRequestException error) when ((int?)error.StatusCode == 429)
+        {
+            Status = "Wikipedia rate limit reached. Try again later.";
+        }
         catch (Exception e) when (e is InvalidDataException or IOException or System.Net.Http.HttpRequestException or
             System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
