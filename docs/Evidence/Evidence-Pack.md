@@ -624,3 +624,5 @@ The project owner confirmed manual verification and approval of M5 and AI Learni
 PowerShell, Python and Git. Verified main and repository-specific identity, and confirmed GitHub main matched local b7106f8 before publication after retrying sandbox DNS failure. Publication hash belongs in a subsequent record. Session metrics unavailable. M6 pending.
 
 Staged review covered 41 files with only C#, XAML, project and Markdown extensions. Pattern checks found no apparent credentials, private user paths or personal email addresses. No local databases, private materials, temporary files or build outputs identified. Git diff --cached --check passed. Initial sandbox index access failed and staging succeeded with approved execution.
+
+Publication verified. git push origin main advanced b7106f8 to 12a54633739aee379263e6f0889e0642cf77fba4. git rev-parse HEAD and git ls-remote origin refs/heads/main returned that same SHA. git status -sb showed main tracking origin/main without pending files. Recorded in the follow-up documentation commit per AGENTS.md.
