@@ -65,6 +65,55 @@ public sealed class StudyStorage : IDisposable
         }
     }
 
+    public void ResetConfirmed()
+    {
+        using var connection = new StudyDatabase(DatabasePath(Folder)).OpenConnection();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        // Suspend only completion retention during this transaction. Restore the original definitions before committing.
+        command.CommandText = """
+            SELECT sql FROM sqlite_schema WHERE type='trigger'
+            AND name IN ('practice_complete_retained','practice_answer_delete_draft_only');
+            """;
+        var guards = new List<string>();
+        using (var reader = command.ExecuteReader())
+            while (reader.Read()) guards.Add(reader.GetString(0));
+        if (guards.Count != 2) throw new InvalidOperationException("Practice safeguards are missing.");
+        command.CommandText = """
+            DROP TRIGGER practice_complete_retained;
+            DROP TRIGGER practice_answer_delete_draft_only;
+            DELETE FROM practice_answers;
+            DELETE FROM practice_sessions;
+            DELETE FROM practice_scopes;
+            DELETE FROM bookmarks;
+            DELETE FROM questions;
+            DELETE FROM question_sets;
+            DELETE FROM summaries;
+            DELETE FROM chat_messages;
+            DELETE FROM generation_sources;
+            DELETE FROM learning_generations;
+            DELETE FROM chat_attachments;
+            DELETE FROM chat_sessions;
+            DELETE FROM learning_document_chunks;
+            DELETE FROM learning_documents;
+            DELETE FROM offline_practice_dismissals;
+            DELETE FROM offline_practice_items;
+            DELETE FROM document_chunks;
+            DELETE FROM subjects;
+            """;
+        command.ExecuteNonQuery();
+        foreach (var guard in guards)
+        {
+            command.CommandText = guard;
+            command.ExecuteNonQuery();
+        }
+        command.CommandText = "PRAGMA foreign_key_check";
+        using (var violations = command.ExecuteReader())
+            if (violations.Read()) throw new InvalidOperationException("Reset integrity check failed.");
+        transaction.Commit();
+    }
+
     public void MigrateTo(string destination)
     {
         var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));

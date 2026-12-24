@@ -38,11 +38,13 @@ Choose **Try Sample** on Home to open the bundled management study material, or 
 
 ## Storage and privacy
 
-Study records and managed material copies are stored in a local SQLite library under the Windows Documents folder by default. Removing a managed copy leaves the original external file intact. Saved API keys use Windows DPAPI. Sending study content to a hosted endpoint requires acknowledgment, and search defaults to Off. Selecting Wikipedia Search and pressing Send shares the question and IP address with Wikipedia after first-use consent. With AI disconnected, you get sources only. With AI connected, relevant excerpts accompany the current question to your provider.
+Study records and managed material copies are stored in a local SQLite library under the Windows Documents folder by default. Removing a managed copy leaves the original external file intact. Saved API keys use Windows DPAPI. Sending study content to a hosted endpoint requires acknowledgment, and search defaults to Off. When Wikipedia Search is selected, pressing Send immediately shares your current question and IP address with Wikipedia, even when AI is disconnected. With AI disconnected, you get sources only. With AI connected, relevant excerpts accompany the current question to your provider.
+
+Reset All Data clears the active learning library after confirmation and returns to Home. Original external files, AI settings, protected credentials and the selected storage location are preserved. Earlier library locations and exported files remain separate.
 
 ## Development status
 
-M5 is complete and owner-approved. The app targets `net10.0-windows` and uses version `1.0.0`.
+M5 is complete and owner-approved. M6 integration and quality assurance is awaiting manual verification. The app targets `net10.0-windows` and uses version `1.0.0`.
 
 ## Developer
 

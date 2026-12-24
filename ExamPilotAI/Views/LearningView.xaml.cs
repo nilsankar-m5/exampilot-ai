@@ -32,7 +32,6 @@ public partial class LearningView : UserControl
         {
             observed.PropertyChanged -= ModelChanged;
             observed.ConversationChanged -= ConversationChanged;
-            observed.ConfirmWikipedia = null;
             observed.ConfirmHostedStudy = null;
         }
         observed = learning;
@@ -40,9 +39,6 @@ public partial class LearningView : UserControl
         {
             observed.PropertyChanged += ModelChanged;
             observed.ConversationChanged += ConversationChanged;
-            observed.ConfirmWikipedia = () => MessageBox.Show(Window.GetWindow(this),
-                "Allow Wikipedia Search for this session? Each time you send with Wikipedia Search selected, Wikipedia receives your question and IP address, even without AI. With AI connected, relevant excerpts accompany your question to the provider.",
-                "Wikipedia Search", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.No) == MessageBoxResult.Yes;
             observed.ConfirmHostedStudy = ConfirmHostedStudy;
             ResetFollowForSession();
         }

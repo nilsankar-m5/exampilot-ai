@@ -11,7 +11,7 @@ public partial class AiConnectionView : UserControl
 
     private void ShowPrivacy(object sender, RoutedEventArgs e) =>
         MessageBox.Show(Window.GetWindow(this),
-            "Connect sends a short test without study data and may use credits. Each learning request sends the current prompt and relevant attached passages to your provider. Explicit follow-ups include the selected response. Earlier turns stay local. Hosted providers require confirmation before first study use and after destination changes. Provider terms apply.\n\nSearch defaults to Off. When Wikipedia Search is selected, Send shares the current question and your IP address with Wikipedia even without AI. You will be asked before the first search each app session. With AI connected, relevant results accompany that same question to your AI provider. Opening a link launches your browser.",
+            "Connect sends a short test without study data and may use credits. Each learning request sends the current prompt and relevant attached passages to your provider. Explicit follow-ups include the selected response. Earlier turns stay local. Hosted providers require confirmation before first study use and after destination changes. Provider terms apply.\n\nSearch defaults to Off. When Wikipedia Search is selected, Send shares the current question and your IP address with Wikipedia even without AI. With AI connected, relevant results accompany that same question to your AI provider. Opening a link launches your browser.",
             "Privacy & Data Usage", MessageBoxButton.OK, MessageBoxImage.Information);
 
     private void ArrangeCards(object sender, SizeChangedEventArgs e)

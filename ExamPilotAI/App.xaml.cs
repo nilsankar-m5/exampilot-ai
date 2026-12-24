@@ -1,4 +1,8 @@
 using System.IO;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows;
 using ExamPilotAI.Services.Settings;
 using ExamPilotAI.Services.AI;
@@ -9,6 +13,24 @@ namespace ExamPilotAI;
 
 public partial class App : Application
 {
+    static App()
+    {
+        // A shared routed policy also covers keyed styles and controls in popup templates.
+        foreach (var type in new[] { typeof(ButtonBase), typeof(ListBoxItem), typeof(ComboBox),
+                     typeof(MenuItem), typeof(Hyperlink), typeof(TextBoxBase), typeof(PasswordBox) })
+            EventManager.RegisterClassHandler(type, Mouse.QueryCursorEvent, new QueryCursorEventHandler(SetControlCursor));
+    }
+
+    private static void SetControlCursor(object sender, QueryCursorEventArgs args)
+    {
+        // The innermost control wins, especially an editable ComboBox's text field.
+        if (sender is RepeatButton) return;
+        var enabled = sender is UIElement element ? element.IsEnabled : ((ContentElement)sender).IsEnabled;
+        args.Cursor = !enabled ? Cursors.Arrow :
+            sender is TextBoxBase or PasswordBox ? Cursors.IBeam : Cursors.Hand;
+        args.Handled = true;
+    }
+
     private StudyStorage? storage;
 
     protected override async void OnStartup(StartupEventArgs e)

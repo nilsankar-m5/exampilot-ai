@@ -41,7 +41,15 @@ public sealed partial class LearningViewModel : ObservableObject
         this.storage = storage;
         this.ai = ai;
         this.study = study;
-        ai.PropertyChanged += (_, args) =>
+        System.ComponentModel.PropertyChangedEventManager.AddHandler(ai, OnProviderChanged, string.Empty);
+        study.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(StudyViewModel.IsBusy)) UpdateActions();
+        };
+        study.LearningIsBusy = () => IsBusy;
+    }
+
+    private void OnProviderChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
         {
             if (args.PropertyName is nameof(AiConnectionViewModel.SelectedProvider) or nameof(AiConnectionViewModel.Endpoint))
                 hostedConsent.Reset();
@@ -51,13 +59,6 @@ public sealed partial class LearningViewModel : ObservableObject
                 OnPropertyChanged(nameof(CanGenerate));
         OnPropertyChanged(nameof(CanSend));
             }
-        };
-        study.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(StudyViewModel.IsBusy))
-                UpdateActions();
-        };
-        study.LearningIsBusy = () => IsBusy;
     }
 
     public ObservableCollection<LearningMessage> Messages { get; } = [];
@@ -224,12 +225,6 @@ public sealed partial class LearningViewModel : ObservableObject
         var live = ai.ActiveSession;
         if (SearchEnabled)
         {
-            if (!wikipediaApproved && ConfirmWikipedia?.Invoke() != true)
-            {
-                Status = "Search canceled. Nothing was sent.";
-                return;
-            }
-            wikipediaApproved = true;
             await SearchSourcesAsync(text);
             if (SearchResults.Count == 0) return;
             if (live is null || !ReferenceEquals(ai.ActiveSession, live))
@@ -288,8 +283,8 @@ public sealed partial class LearningViewModel : ObservableObject
     [ObservableProperty] private int searchMode;
     public bool CanSend => CanEdit && (ai.IsConnected || SearchEnabled);
     public bool SearchEnabled => SearchMode == 1;
-    internal Func<bool>? ConfirmWikipedia { get; set; }
-    private bool wikipediaApproved;
+    internal Func<string, CancellationToken, Task<LearningPassage[]>> SearchWikipedia { get; set; } =
+        (question, token) => Wikipedia.SearchAsync(question, token);
     [ObservableProperty] private IReadOnlyList<LearningPassage> searchResults = [];
 
     partial void OnSearchModeChanged(int value)
@@ -309,7 +304,7 @@ public sealed partial class LearningViewModel : ObservableObject
         Status = "Searching…";
         try
         {
-            SearchResults = await Wikipedia.SearchAsync(question, stop.Token);
+            SearchResults = await SearchWikipedia(question, stop.Token);
             Status = SearchResults.Count == 0 ? "No matches. Try a different query." : "Sources found.";
         }
         catch (OperationCanceledException) { Status = "Search stopped or timed out."; }

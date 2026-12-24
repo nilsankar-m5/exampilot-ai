@@ -626,3 +626,76 @@ PowerShell, Python and Git. Verified main and repository-specific identity, and 
 Staged review covered 41 files with only C#, XAML, project and Markdown extensions. Pattern checks found no apparent credentials, private user paths or personal email addresses. No local databases, private materials, temporary files or build outputs identified. Git diff --cached --check passed. Initial sandbox index access failed and staging succeeded with approved execution.
 
 Publication verified. git push origin main advanced b7106f8 to 12a54633739aee379263e6f0889e0642cf77fba4. git rev-parse HEAD and git ls-remote origin refs/heads/main returned that same SHA. git status -sb showed main tracking origin/main without pending files. Recorded in the follow-up documentation commit per AGENTS.md.
+
+### M6 — Integration and Quality Assurance, pending owner verification
+
+Owner authorized confirmed reset and integration checks. Read AGENTS and M5 publication evidence, verified main, origin and clean baseline. PowerShell, Git, Python edits and .NET. MainWindow XAML and code, MainViewModel and StudyViewModel replace the unavailable page with an explicit default-No confirmation, busy/save checks and close after success to discard old view state. StudyStorage performs a logical reset of the active SQLite library only. Completion guards are temporarily suspended and restored inside the same write transaction. Settings and file paths are outside deletion scope. No schema change, key reset or file deletion. Previous library locations and exported files remain separate.
+
+StudyDatabaseTests uses temporary storage, a forced trigger failure, completed practice, chat, subject, settings and external sentinel. Verified rollback, retention guard after failure, repeated successful reset, reopened integrity and preservation. Initial build MC4007 rejected a Click handler inside a style template. Replaced with a bound command. dotnet build ExamPilotAI.slnx --no-restore --disable-build-servers passed in 7.97 s with 0 warnings/errors. dotnet test ExamPilotAI.slnx --no-build --no-restore --disable-build-servers passed 57/57 in 4 s with zero skipped. Includes WPF shell, schema migration and rollback, offline restart and retakes, consent, mocked providers and cancellation. git diff --check passed.
+
+Remaining gates: disposable-library manual cancellation and successful reset after relocation, real credential preservation, disconnected restart, display scaling and keyboard review, live provider and search checks, large dataset timing and memory measurements. Suite duration is not an application benchmark. No release clearance claimed. Session metrics unavailable. No commit, push or M7.
+
+### M6 — Direct Wikipedia Send
+
+Owner authorized removing the session prompt. LearningView and LearningViewModel now start the selected Wikipedia lookup directly on Send. AI Connection privacy details retain question and IP disclosure and remove obsolete confirmation wording. Hosted consent remains independent. ShellViewTests exercised default Off, selected Send with one mocked query, empty results retaining input and new chat reset. Existing mocked Wikipedia parsing and hosted consent tests passed. No live calls.
+
+PowerShell, Python and .NET. dotnet build ExamPilotAI.slnx --no-restore --disable-build-servers passed in 7.95 s, zero warnings/errors. dotnet test ExamPilotAI.slnx --no-build --no-restore --disable-build-servers passed 57/57 in 4 s, zero skipped. Session metrics unavailable. Manual review pending. No commit, push or M7.
+
+### M6 — In-place reset and window chrome
+
+Owner requested Home after reset, direct Wikipedia and native window behavior. MainWindow explicitly called Close after successful deletion to discard stale state. Replaced that path with fresh study, learning, practice and shell models on the same storage and AI connection. Timer and closing guards consult current models. Weak provider subscription avoids retaining previous learning state. Confirmation, save/busy checks and database transaction retained. Existing direct Wikipedia flow and Off default verified through ShellViewTests. Added WPF WindowChrome header with native SystemCommands, no transparent window or new package.
+
+PowerShell, Python, Git and .NET. Initial test insertion missed the file line ending. First build passed but 56/57 tests passed due to duplicate brand label. Changed header to page title and added shell checks for chrome, maximize/normal state, reset returning Home, empty subject and message state and retained AI object. dotnet build ExamPilotAI.slnx --no-restore --disable-build-servers succeeded 8.44 s zero warnings/errors. dotnet test ExamPilotAI.slnx --no-build --no-restore --disable-build-servers passed 57/57 in 8 s zero skipped. State assertions do not measure taskbar bounds. Manual verification pending for confirmation, drag, edge resizing, Snap, shortcuts, taskbar, rounded corners and mixed DPI monitors. Wikipedia mocked. Session metrics unavailable. No commit, push or M7.
+
+### M6 — Native title bar restored
+
+Owner requested removal of custom chrome only. MainWindow XAML and code now use Windows caption controls again. ShellViewTests assert native SingleBorderWindow with no WindowChrome and retain maximize/restore, Home after reset and direct mocked Wikipedia checks. Python compared sidebar markup with HEAD ignoring line endings and found it identical. Automated sidebar checks passed. Visual review on a physical display pending.
+
+PowerShell, Python, Git and .NET. dotnet build ExamPilotAI.slnx --no-restore --disable-build-servers passed in 7.90 s with zero warnings/errors. dotnet test ExamPilotAI.slnx --no-build --no-restore --disable-build-servers passed 57/57 in 4 s, zero skipped. Session metrics unavailable. Manual approval pending. No commit, push or M7.
+
+### M6 — Approved logo
+
+Owner requested application, native caption, taskbar, sidebar and About branding. ExamPilotAI.csproj links the supplied Assests/logo.png as Assets/logo.png. PowerShell System.Drawing generated Assets/ExamPilotAI.ico with high-quality bicubic downsampling. Python confirmed all ten PNG frames (16, 20, 24, 32, 40, 48, 64, 96, 128 and 256 pixels) embedded in the Debug executable. MainWindow and AboutWindow use explicit icon resources and 32/64 DIP PNG branding. ShellViewTests check icon loading and sidebar alignment.
+
+Initial test run 56/57 due to test host resource lookup. Assembly-qualified WPF URIs corrected it. dotnet build ExamPilotAI.slnx --no-restore --disable-build-servers passed in 6.91 s without warnings/errors. dotnet test ExamPilotAI.slnx --no-build --no-restore --disable-build-servers passed 57/57 in 4 s, zero skipped. Git diff --check passed. Manual small-size, taskbar and DPI review pending. Session metrics unavailable. No commit, push or M7.
+
+### M6 — Shared cursor behavior
+
+Owner requested consistent pointers without layout changes. App.xaml.cs uses shared WPF QueryCursor class handlers across keyed styles and popup controls. Enabled buttons, navigation and choice items, hyperlinks, menus and selectors request Hand. Text editors request IBeam and disabled controls Arrow. Native window chrome untouched. ShellViewTests exercised enabled, disabled and re-enabled button cursor queries.
+
+PowerShell, Python and .NET. dotnet build ExamPilotAI.slnx --no-restore --disable-build-servers passed in 8.45 s with zero warnings/errors. dotnet test ExamPilotAI.slnx --no-build --no-restore --disable-build-servers passed 57/57 in 4 s, zero skipped. Physical hover and manual approval pending. Session metrics unavailable. No commit, push or M7.
+
+## M6 final quality audit — NOT READY, owner review pending
+
+Owner requested M1–M6 workflow, security, repository and evidence audit before M7. PowerShell, Git, Python inspection and README edits, .NET CLI. Local main at 456b019, existing M6 working changes retained. dotnet clean ExamPilotAI.slnx --disable-build-servers -v:q succeeded. dotnet build ExamPilotAI.slnx --no-restore --disable-build-servers passed 8.34 s, zero warnings/errors. dotnet test ExamPilotAI.slnx --no-build --no-restore --disable-build-servers passed 57/57 in 5 s, none skipped. Debug Windows build using restored packages. git diff --check passed. No paid calls. No failure in this run.
+
+- M1: WPF shell integration covers startup, navigation, sidebar, About, logo, cursor transitions and native window state. State checks alone do not verify taskbar clearance.
+- M2: isolated workspace, reader and outline tests cover subjects, bundled PDF import and reuse, invalid files, chapters, notes, reopening, storage migration and external original preservation. Public URL tests cover redirects, private destinations and size limits.
+- M3: mocked provider tests cover selection, failure redaction, streaming, cancellation and destination-specific consent. Settings store uses Windows DPAPI CurrentUser for keys. No claim of live parity.
+- M4: offline sample practice and saved edits, independent prompts, partial response persistence, verified citations, local history, mocked Wikipedia and new chat Off covered. README incorrectly described first-use Wikipedia consent. Corrected direct sharing on Send and documented reset boundaries and M6 status.
+- M5: offline saved MCQ resume, retake, bookmark persistence, scoring, history, report thresholds and elapsed clock covered. Shell exercises scored results and report.
+- M6: fresh SQLite, representative prior versions, newer schema rejection, missing column repair and v9 rollback covered. Temporary reset fixture checks forced rollback and repeat reset. Shell calls storage reset and refresh directly and asserts same visible window at Home. Actual confirmation dialog clicks remain manual.
+
+Repository review: tracked and nonignored inventory identified bundled sample PDF and two pending branding assets. No obvious tracked build outputs or private library files. Targeted text pattern review found no obvious secret or private user path. Limited scan, no full-history guarantee. Ensure supplied Assests/logo.png and Assets/ExamPilotAI.ico are included when authorized.
+
+Evidence inventory covers M0 through M6. Local history matches baseline 32d707b, documentation 1017a61, M1 7a8b8f5, M2 fb79409, M3 0087a49, M4 d2556cf, M5 12a5463 and publication record 456b019. Earlier approvals, failures and fixes retained. Later entries often summarize interactions. Complete prompt/response exports and interface-only metrics remain incomplete. Model, effort, session timing and tokens for this audit: Not available. No inferred owner approval.
+
+Open gates: verify reset cancel/confirm and restart on relocated disposable storage with settings and keys, interrupted relocation, physical DPI and keyboard accessibility, live Wikipedia and authorized provider behavior, and representative large-library performance. Record outcomes before sign-off. No commit, push, packaging or M7.
+
+### M6 final integration follow-up — technical checks complete, owner sign-off pending
+
+Owner requested reset, relocation, synthetic measurements, WPF and available live probes before M7. Git, PowerShell, Python fixture edits, WPF UI Automation, .NET CLI and temporary adapter probes. Only generated temporary libraries and synthetic credentials used for destructive operations.
+
+- ShellViewTests now invoke the actual reset button via UI Automation. The responder targets the test shell's enabled popup. No retained the model and nonempty subject count. Yes returned the same visible shell to Home with empty subjects/messages and the same AI object. WPF navigation, focus traversal, resize, maximize and restore passed. Additional 125% and 150% layout transforms checked sidebar bounds, toggle visibility and keyboard focus. These simulate scaling, not monitor DPI transitions.
+- StudyDatabaseTests locked the disposable location pointer against replacement after relocating. Initial assertion expected IOException but Windows raised UnauthorizedAccessException. Both are handled by the existing application. Corrected the fixture, verified restart using the prior active library, successful retry into a fresh folder, reset and another storage reopen with empty subjects, retained destination and synthetic DPAPI key recovered from a new settings store. A published copy may remain at an interrupted destination. Do not assume it was erased or automatically reuse that folder. No real power cut or full process relaunch tested.
+- Separate live probes removed before final clean. Wikipedia adapter returned 4 pages for Photosynthesis (951 ms test). Loopback Ollama listed 17 models and a local non-cloud model streamed 58 characters for a synthetic short request (4 s test). No paid requests or owner library prompts. These verify transport, not answer quality.
+- Final Windows Debug run: dotnet clean ExamPilotAI.slnx --disable-build-servers -v:q succeeded. dotnet build ExamPilotAI.slnx --no-restore --disable-build-servers passed in 8.32 s with zero warnings/errors. dotnet test ExamPilotAI.slnx --no-build --no-restore --disable-build-servers --logger console;verbosity=detailed passed 59/59 in 13.3052 s, including two new isolated tests.
+- Single-run Stopwatch observations under suite load. Shell fixture 100 subjects and 300 synthetic documents: sample PDF import 30 ms, library open through Home layout 417 ms with WPF already initialized. ScoredPracticeTests fixture 200 additional documents with 20,000 generated example sentences, 100 completed five-question attempts: text creation/import 3174 ms, library reopen and subject listing 6 ms, full-text resources query 5 ms (5 capped matches), history/scopes and report computation 5 ms. No cold OS startup, large PDF stress, memory profile or percentile claim.
+
+No confirmed release-blocking application defect found. Production code unchanged. Physical mixed-DPI, taskbar/Snap, visual clarity, fresh-process restart and true power interruption remain manual verification gaps. Historical exports and missing session model, effort, duration and token metrics remain unavailable. Technical recommendation READY for owner decision only. No commit, push, release or M7.
+
+### M6 finalization — owner approved
+
+The owner explicitly approved M6 and authorized publication to origin main. Approval supersedes the pending decision above. It does not establish that outstanding physical checks were performed. Final clean Debug build 8.32 s, zero warnings/errors, 59/59 passed in 13.3052 s. Live Wikipedia and local Ollama checks and single-run measurements remain as recorded above. Retain the failed destination copy caution, physical mixed-DPI/Snap/taskbar and visual review, fresh process and power loss limitations. Historical session exports and unavailable model, reasoning effort, timing and token records remain unavailable.
+
+PowerShell, Python and Git review of the pending source, project, tests, README, evidence and supplied branding assets found no apparent exposed credentials, private study data or unintended build outputs. Credential fixtures are synthetic. Verified repository-local identity and live origin main baseline before publication. No additional build or manual results claimed. Owner requested no M7 work.

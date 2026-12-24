@@ -17,6 +17,8 @@ public enum StudyScreen { Subjects, Edit, Workspace, Read, Topic, Paste, Url }
 public sealed partial class StudyViewModel(StudyStorage storage, IReadOnlyList<Subject> subjects) : ObservableObject
 {
     internal OfflinePracticeViewModel CreatePracticeWorkspace() => new(storage, operation => RunAsync(operation, showProgress: false));
+    internal StudyStorage Library => storage;
+    internal void ResetConfirmed() => storage.ResetConfirmed();
     internal PracticeCenterViewModel CreatePracticeCenter() => new(storage);
 
     [ObservableProperty] private IReadOnlyList<Subject> subjectList = subjects;

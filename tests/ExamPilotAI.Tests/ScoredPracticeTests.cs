@@ -163,6 +163,43 @@ public sealed class ScoredPracticeTests : IDisposable
     }
 
     private StudyStorage OpenStorage() => StudyStorage.Open(Library, Path.Combine(directory, "Settings"));
+
+    [Fact]
+    public void SyntheticLibraryTimings()
+    {
+        using var store = OpenStorage();
+        var subject = SeedQuestions(store.Repository, store.Learning, 5);
+        var bank = store.QuestionBank.List();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        for (var i = 0; i < 200; i++)
+        {
+            var content = $"Chapter {i+1}: Economics\nTopic 1: Planning\n" +
+                string.Join(" ", Enumerable.Range(0, 100).Select(j => $"Planning allocates scarce resources in example {i} case {j}."));
+            store.Repository.AddMaterial(subject, DocumentImporter.FromPastedText($"Notes {i}", content));
+        }
+        var import = watch.ElapsedMilliseconds;
+        for (int i = 0; i < 100; i++)
+        {
+            var attempt = store.ScoredPractice.Start("Test", bank, Start);
+            store.ScoredPractice.SelectAnswer(attempt.Id, 0, 0, 1000);
+            store.ScoredPractice.Finish(attempt.Id, Start.AddMinutes(1), 60000);
+        }
+        store.Dispose();
+        watch.Restart();
+        using var reopened = OpenStorage();
+        Assert.Single(reopened.Repository.ListSubjects());
+        var startup = watch.ElapsedMilliseconds;
+        watch.Restart();
+        var hits = reopened.Repository.Search(subject, "resources");
+        var search = watch.ElapsedMilliseconds;
+        Assert.NotEmpty(hits);
+        watch.Restart();
+        var report = PracticeReport.Create(reopened.ScoredPractice.History(), reopened.ScoredPractice.Scopes(), new HashSet<long>(), null, null, 0);
+        var elapsed = watch.ElapsedMilliseconds;
+        Assert.Equal(100, report.History.Count);
+        TestContext.Current.TestOutputHelper!.WriteLine($"import={import} startup={startup} search={search} hits={hits.Count} report={elapsed} ms");
+    }
+
     public void Dispose() => Directory.Delete(directory, recursive: true);
 
     private sealed class ManualClock : TimeProvider

@@ -14,7 +14,7 @@ public sealed partial class MainViewModel : ObservableObject
         new("Performance Report", "Report", "Review your completed MCQ practice."),
         new("AI Connection", "Connection", "Configure your AI provider and validate the connection."),
         new("Storage Settings", "Storage", "Manage where your learning data is stored."),
-        new("Reset All Data", "Reset", "Data reset will be available after reset safeguards are implemented.")
+        new("Reset All Data", "Reset", "Clear the current learning library.")
     ]);
 
     public NavigationPage Subjects => Pages[1];
@@ -31,6 +31,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsHome))]
     [NotifyPropertyChangedFor(nameof(IsSubjects))]
+    [NotifyPropertyChangedFor(nameof(IsReset))]
     [NotifyPropertyChangedFor(nameof(IsStorage))]
     [NotifyPropertyChangedFor(nameof(IsAiConnection))]
     private NavigationPage selectedPage;
@@ -51,6 +52,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool IsHome => SelectedPage == Pages[0];
     public bool IsSubjects => SelectedPage == Subjects;
+    public System.Windows.Input.ICommand? ResetCommand { get; init; }
+    public bool IsReset => SelectedPage == Pages[5];
     public bool IsStorage => SelectedPage == StorageSettings;
     public bool IsAiConnection => SelectedPage == AiConnection;
 

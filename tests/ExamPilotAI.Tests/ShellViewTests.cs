@@ -21,6 +21,15 @@ namespace ExamPilotAI.Tests;
 
 public sealed class ShellViewTests
 {
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr window, int command);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetDlgItem(IntPtr window, int id);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "PostMessageW")]
+    private static extern bool PostMessage(IntPtr window, int message, int id, IntPtr data);
+
     [Fact]
     public async Task ShellLoadsHomeNavigatesAndOpensOwnedAboutDialog()
     {
@@ -49,6 +58,10 @@ public sealed class ShellViewTests
         app.InitializeComponent();
         var temp = Directory.CreateTempSubdirectory("ExamPilotShell-");
         var library = Path.Combine(temp.FullName, "Library");
+        var shutdownMode = app.ShutdownMode;
+        app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        try { MeasureLibraryStartup(temp.FullName); }
+        finally { app.ShutdownMode = shutdownMode; }
         var database = PracticeMigrationFixture.CreateVersionFiveLibrary(library);
         PracticeMigrationFixture.ApplyEarlyVersionSix(database);
         using var storage = StudyStorage.Open(library, Path.Combine(temp.FullName, "Settings"));
@@ -71,14 +84,24 @@ public sealed class ShellViewTests
             Assert.DoesNotContain(Descendants(shell).OfType<PracticeCenterView>(), view => view.IsVisible);
             Assert.Contains(Descendants(shell).OfType<Button>(), button => Equals(button.Content, "Start AI Learning") && !button.IsEnabled);
 
+            var sampleButton = new Button();
+            foreach (var enabled in new[] { true, false, true })
+            {
+                sampleButton.IsEnabled = enabled;
+                var query = new QueryCursorEventArgs(Mouse.PrimaryDevice, Environment.TickCount)
+                    { RoutedEvent = Mouse.QueryCursorEvent };
+                sampleButton.RaiseEvent(query);
+                Assert.Same(enabled ? Cursors.Hand : Cursors.Arrow, query.Cursor);
+            }
+
             var navigation = Assert.Single(Descendants(shell).OfType<ListBox>(),
                 list => AutomationProperties.GetName(list) == "Main navigation");
             Assert.Equal(6, navigation.Items.Count);
             var toggle = Assert.Single(Descendants(shell).OfType<Button>(),
                 button => AutomationProperties.GetName(button) == "Toggle sidebar");
             var brand = Assert.Single(Descendants(shell).OfType<TextBlock>(), text => text.Text == "ExamPilot AI");
-            var bookGeometry = shell.FindResource("BookIcon");
-            var book = Assert.Single(Descendants(shell).OfType<IconPath>(), icon => ReferenceEquals(icon.Data, bookGeometry));
+            Assert.NotNull(shell.Icon);
+            var book = Assert.Single(Descendants(shell).OfType<Image>(), icon => AutomationProperties.GetName(icon) == "ExamPilot AI logo");
             var sidebar = Assert.IsType<Border>(shell.FindName("Sidebar"));
             var expandedWidth = sidebar.ActualWidth;
             var aboutButton = Assert.Single(Descendants(shell).OfType<Button>(),
@@ -290,15 +313,17 @@ public sealed class ShellViewTests
             Assert.Single(Descendants(shell).OfType<LearningView>());
             Assert.False(learning.SearchEnabled);
             learning.SearchMode = 1;
-            var asked = false;
-            learning.ConfirmWikipedia = () => { asked = true; return false; };
+            var queries = new List<string>();
+            learning.SearchWikipedia = (query, token) =>
+            {
+                queries.Add(query);
+                return Task.FromResult(Array.Empty<ExamPilotAI.Models.LearningPassage>());
+            };
             learning.Input = "review";
-            learning.SendCommand.Execute(null);
+            FindButton("Send").Command.Execute(null);
             WaitForLayout(() => !learning.IsBusy, shell.Dispatcher);
+            Assert.Equal("review", Assert.Single(queries));
             Assert.Empty(learning.SearchResults);
-            Assert.True(asked);
-            Assert.Contains("Nothing was sent", learning.Status);
-            learning.SearchMode = 1;
             Assert.Equal("review", learning.Input);
             learning.Input = "Review only";
             learning.NewChatCommand.Execute(null);
@@ -327,7 +352,7 @@ public sealed class ShellViewTests
 
             AboutWindow? dialog = null;
             string? displayedVersion = null;
-            var aboutDisplaysBook = false;
+            var aboutDisplaysLogo = false;
             shell.Dispatcher.InvokeAsync(() =>
             {
                 dialog = shell.OwnedWindows.OfType<AboutWindow>().SingleOrDefault();
@@ -337,15 +362,15 @@ public sealed class ShellViewTests
                 dialog.UpdateLayout();
                 displayedVersion = Descendants(dialog).OfType<TextBlock>()
                     .FirstOrDefault(text => text.Text.StartsWith("Version ", StringComparison.Ordinal))?.Text;
-                aboutDisplaysBook = Descendants(dialog).OfType<IconPath>()
-                    .Any(icon => ReferenceEquals(icon.Data, bookGeometry));
+                aboutDisplaysLogo = dialog.Icon != null && Descendants(dialog).OfType<Image>()
+                    .Any(icon => icon.Source != null && AutomationProperties.GetName(icon) == "ExamPilot AI logo");
                 dialog.Close();
             }, DispatcherPriority.Background);
             aboutButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
             Assert.NotNull(dialog);
             Assert.Equal("Version 1.0.0", displayedVersion);
-            Assert.True(aboutDisplaysBook);
+            Assert.True(aboutDisplaysLogo);
             Assert.Equal(1, navigation.SelectedIndex);
 
             ScoredPracticeTests.SeedQuestions(storage.Repository, storage.Learning, 5);
@@ -379,6 +404,70 @@ public sealed class ShellViewTests
 
             Button FindButton(string label) =>
                 Assert.Single(Descendants(shell).OfType<Button>(), button => button.IsVisible && Equals(button.Content, label));
+
+            Assert.Null(System.Windows.Shell.WindowChrome.GetWindowChrome(shell));
+            Assert.Equal(WindowStyle.SingleBorderWindow, shell.WindowStyle);
+            shell.WindowState = WindowState.Maximized;
+            WaitForLayout(() => shell.WindowState == WindowState.Maximized, shell.Dispatcher);
+            Assert.True(shell.IsVisible);
+            shell.WindowState = WindowState.Normal;
+            WaitForLayout(() => shell.WindowState == WindowState.Normal, shell.Dispatcher);
+            shell.Width = 960;
+            shell.Height = 640;
+            shell.UpdateLayout();
+            Assert.True(System.Windows.Media.VisualTreeHelper.GetDpi(shell).DpiScaleX > 0);
+            var root = Assert.IsAssignableFrom<FrameworkElement>(shell.Content);
+            var originalTransform = root.LayoutTransform;
+            shell.Width = 1140;
+            shell.Height = 740;
+            foreach (var scale in new[] { 1.25, 1.5 })
+            {
+                root.LayoutTransform = new ScaleTransform(scale, scale);
+                shell.UpdateLayout();
+                Assert.True(sidebar.IsVisible);
+                Assert.InRange(sidebar.ActualWidth * scale, 60, shell.ActualWidth / 2);
+                Assert.True(toggle.IsEnabled && toggle.IsVisible);
+                Assert.True(toggle.Focus());
+                Assert.True(toggle.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)));
+            }
+            root.LayoutTransform = originalTransform;
+            shell.UpdateLayout();
+            var beforeReset = Assert.IsType<MainViewModel>(shell.DataContext);
+            beforeReset.SelectedPage = beforeReset.Pages[5];
+            shell.UpdateLayout();
+            var reset = FindButton("Reset All Data");
+            var countBefore = storage.Repository.ListSubjects().Count;
+            Assert.True(countBefore > 0);
+            void AnswerReset(int choice)
+            {
+                var handle = new System.Windows.Interop.WindowInteropHelper(shell).Handle;
+                var responder = Task.Run(() =>
+                {
+                    for (int i = 0; i < 500; i++)
+                    {
+                        var dialog = GetWindow(handle, 6);
+                        if (dialog != IntPtr.Zero && GetDlgItem(dialog, choice) != IntPtr.Zero)
+                            return PostMessage(dialog, 0x0111, choice, IntPtr.Zero);
+                        Thread.Sleep(10);
+                    }
+                    return false;
+                });
+                Assert.True(reset.IsEnabled);
+                var peer = new System.Windows.Automation.Peers.ButtonAutomationPeer(reset);
+                ((System.Windows.Automation.Provider.IInvokeProvider)peer).Invoke();
+                WaitForLayout(() => responder.IsCompleted, shell.Dispatcher);
+                Assert.True(responder.GetAwaiter().GetResult());
+            }
+            AnswerReset(7); // IDNO
+            Assert.Same(beforeReset, shell.DataContext);
+            Assert.Equal(countBefore, storage.Repository.ListSubjects().Count);
+            AnswerReset(6); // IDYES
+            shell.UpdateLayout();
+            var refreshed = Assert.IsType<MainViewModel>(shell.DataContext);
+            Assert.True(shell.IsVisible && refreshed.IsHome);
+            Assert.Empty(refreshed.Study!.SubjectList);
+            Assert.Empty(refreshed.Learning!.Messages);
+            Assert.Same(ai, refreshed.Ai);
         }
         finally
         {
@@ -397,6 +486,42 @@ public sealed class ShellViewTests
     {
         WaitForLayout(() => Math.Abs(sidebar.ActualWidth - width) < 0.05, sidebar.Dispatcher);
         Assert.Equal(width, sidebar.ActualWidth, precision: 1);
+    }
+
+    private static void MeasureLibraryStartup(string root)
+    {
+        using var synthetic = StudyStorage.Open(Path.Combine(root, "Benchmark"), Path.Combine(root, "BenchmarkSettings"));
+        var repository = synthetic.Repository;
+        for (int i = 0; i < 100; i++)
+        {
+            var id = repository.SaveSubject(null, $"Subject {i}", null);
+            for (int j = 0; j < 3; j++)
+                repository.AddMaterial(id, ExamPilotAI.Services.Documents.DocumentImporter.FromPastedText(
+                    $"Text {j}", $"Chapter 1: Planning {i} {j}\n" + string.Concat(Enumerable.Repeat("Planning assigns resources to activities. ", 100))));
+        }
+        var timer = Stopwatch.StartNew();
+        using var sample = ExamPilotAI.Services.Documents.DocumentImporter.OpenSample();
+        using var data = new MemoryStream();
+        sample.CopyTo(data);
+        repository.AddMaterial(repository.ListSubjects()[0].Id, ExamPilotAI.Services.Documents.DocumentImporter.FromPdf("Sample.pdf", data.ToArray()));
+        var pdf = timer.ElapsedMilliseconds;
+        synthetic.Dispose();
+        using var mock = Client(_ => throw new InvalidOperationException());
+        timer.Restart();
+        using var library = StudyStorage.Open(Path.Combine(root, "Benchmark"), Path.Combine(root, "BenchmarkSettings"));
+        var study = new StudyViewModel(library, library.Repository.ListSubjects());
+        var ai = new AiConnectionViewModel(new AiSettingsStore(Path.Combine(root, "BenchmarkSettings", "mock.json")), new AiProviderFactory(mock));
+        var window = new MainWindow(study, ai, new LearningViewModel(library, ai, study));
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var startup = timer.ElapsedMilliseconds;
+            Assert.Equal(100, study.SubjectList.Count);
+            Assert.Contains(Descendants(window), item => item is HomeView);
+            TestContext.Current.TestOutputHelper!.WriteLine($"pdf={pdf} open-to-home={startup} ms");
+        }
+        finally { window.Close(); }
     }
 
     private static void WaitForLayout(Func<bool> ready, Dispatcher dispatcher)

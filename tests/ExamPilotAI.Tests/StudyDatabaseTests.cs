@@ -178,5 +178,74 @@ public sealed class StudyDatabaseTests : IDisposable
         Assert.Equal(42, Assert.Single(reopened.Practice.List(subject, null, null, OfflinePracticeMode.Flashcard)).Id);
     }
 
+    [Fact]
+    public void ConfirmedResetRollsBackOnFailureAndPreservesSettingsAndOriginals()
+    {
+        var original = Path.Combine(directory, "original.txt");
+        File.WriteAllText(original, "external");
+        using var storage = StudyStorage.Open(directory, Path.Combine(directory, "settings"));
+        storage.Repository.SaveSubject(null, "Study", null);
+        storage.Learning.CreateSession();
+        using var connection = Database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO app_settings VALUES ('keep','value');
+            INSERT INTO practice_sessions(label,started_utc,finished_utc,state) VALUES ('set','a','b','complete');
+            CREATE TRIGGER block_reset BEFORE DELETE ON subjects BEGIN SELECT RAISE(ABORT,'blocked'); END;
+            """;
+        command.ExecuteNonQuery();
+        Assert.Throws<SqliteException>(() => storage.ResetConfirmed());
+        Assert.Single(storage.Repository.ListSubjects());
+        Assert.Single(storage.Learning.Sessions());
+        command.CommandText = "DROP TRIGGER block_reset; DELETE FROM practice_sessions;";
+        Assert.Throws<SqliteException>(() => command.ExecuteNonQuery());
+        storage.ResetConfirmed();
+        storage.ResetConfirmed();
+        Assert.Empty(storage.Repository.ListSubjects());
+        Assert.Empty(storage.Learning.Sessions());
+        Assert.Equal(directory, storage.Folder);
+        Assert.Equal("external", File.ReadAllText(original));
+        using var reopened = Database.OpenConnection();
+        using var check = reopened.CreateCommand();
+        check.CommandText = "SELECT value FROM app_settings WHERE key='keep'";
+        Assert.Equal("value", check.ExecuteScalar());
+        check.CommandText = "SELECT count(*) FROM practice_sessions";
+        Assert.Equal(0L, check.ExecuteScalar());
+        check.CommandText = "PRAGMA integrity_check";
+        Assert.Equal("ok", check.ExecuteScalar());
+    }
+
+
+    [Fact]
+    public void InterruptedPointerReplacementKeepsRelocatedLibraryAndProtectedSettings()
+    {
+        var config = Path.Combine(directory, "config");
+        var moved = Path.Combine(directory, "moved");
+        var blocked = Path.Combine(directory, "blocked");
+        var file = Path.Combine(config, "ai-settings.json");
+        var endpoint = new Uri("https://example.org/");
+        using (var store = StudyStorage.Open(directory, config))
+        {
+            store.Repository.SaveSubject(null, "retained", null);
+            store.MigrateTo(moved);
+            new AiSettingsStore(file).SaveValidated(AiProviderKind.Custom, endpoint, "fixture", "synthetic-key");
+            using var hold = File.Open(Path.Combine(config, "study-location.txt"), FileMode.Open, FileAccess.Read, FileShare.Read);
+            Assert.True(Record.Exception(() => store.MigrateTo(blocked)) is IOException or UnauthorizedAccessException);
+            Assert.Equal(moved, store.Folder);
+        }
+        using (var recovered = StudyStorage.Open(directory, config))
+        {
+            Assert.Equal(moved, recovered.Folder);
+            Assert.Single(recovered.Repository.ListSubjects());
+            recovered.MigrateTo(Path.Combine(directory, "retry"));
+            recovered.ResetConfirmed();
+        }
+        using var restart = StudyStorage.Open(directory, config);
+        Assert.Equal(Path.Combine(directory, "retry"), restart.Folder);
+        Assert.Empty(restart.Repository.ListSubjects());
+        Assert.Equal("synthetic-key", new AiSettingsStore(file).ReadKey(AiProviderKind.Custom, endpoint));
+        Assert.DoesNotContain("synthetic-key", File.ReadAllText(file));
+    }
+
     public void Dispose() => Directory.Delete(directory, recursive: true);
 }
