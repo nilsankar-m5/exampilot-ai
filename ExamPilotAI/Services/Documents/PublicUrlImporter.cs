@@ -23,7 +23,7 @@ public sealed class PublicUrlImporter
         IPNetwork.Parse("2001::/23"), IPNetwork.Parse("2001:db8::/32"),
         IPNetwork.Parse("2002::/16"), IPNetwork.Parse("3fff::/20")
     ];
-    private static readonly HttpClient Client = new(new SocketsHttpHandler
+    internal static readonly HttpClient Client = new(new SocketsHttpHandler
     {
         AllowAutoRedirect = false,
         UseProxy = false,

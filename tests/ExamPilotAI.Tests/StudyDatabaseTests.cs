@@ -24,7 +24,7 @@ public sealed class StudyDatabaseTests : IDisposable
         using var connection = Database.OpenConnection();
         using var command = connection.CreateCommand();
         command.CommandText = "PRAGMA user_version;";
-        Assert.Equal(8L, command.ExecuteScalar());
+        Assert.Equal(9L, command.ExecuteScalar());
         command.CommandText = "PRAGMA journal_mode;";
         Assert.Equal("wal", command.ExecuteScalar());
         command.CommandText = "PRAGMA foreign_keys;";
@@ -70,12 +70,12 @@ public sealed class StudyDatabaseTests : IDisposable
         Database.Initialize();
         using var connection = Database.OpenConnection();
         using var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA user_version = 9;";
+        command.CommandText = "PRAGMA user_version = 10;";
         command.ExecuteNonQuery();
 
         Assert.Throws<InvalidOperationException>(() => Database.Initialize());
         command.CommandText = "PRAGMA user_version;";
-        Assert.Equal(9L, command.ExecuteScalar());
+        Assert.Equal(10L, command.ExecuteScalar());
     }
 
     [Fact]

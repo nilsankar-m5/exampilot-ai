@@ -1,6 +1,6 @@
 <UserControl x:Class="ExamPilotAI.Views.LearningView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:local="clr-namespace:ExamPilotAI.Views" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
         <Style x:Key="LearningAction" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="Margin" Value="0,0,8,6" />
@@ -16,7 +16,7 @@
         </Style>
         <Style x:Key="Choice" TargetType="ListBoxItem">
             <Setter Property="Margin" Value="0,0,9,6" />
-            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource ActionTextBrush}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
@@ -119,7 +119,7 @@
                                 </Border.Style>
                                 <StackPanel>
                                     <TextBlock Text="{Binding Speaker}" FontWeight="SemiBold" Margin="0,0,0,4" />
-                                    <TextBlock Text="{Binding Body}" TextWrapping="Wrap" />
+                                    <local:MarkdownAnswer Text="{Binding Body, Delay=100}" />
                                     <TextBlock Text="{Binding StateLabel}" Style="{StaticResource SecondaryText}" />
                                     <WrapPanel Visibility="{Binding IsAssistant, Converter={StaticResource BooleanToVisibility}}" Margin="0,5,0,0">
                                         <Button Content="Copy response" Click="CopyResponse" Style="{StaticResource LearningAction}" MinHeight="30" />
@@ -180,15 +180,28 @@
             <StackPanel>
                 <TextBlock Text="Saved Learning" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
                 <Button Content="Back to chat" HorizontalAlignment="Left" Style="{StaticResource LearningAction}" Command="{Binding CloseSavedCommand}" />
+                <Button Content="Question Bank" HorizontalAlignment="Left" Style="{StaticResource LearningAction}" Click="OpenQuestionBank" />
                 <ItemsControl ItemsSource="{Binding SavedItems}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Button Content="{Binding Label}" Style="{StaticResource LearningAction}" HorizontalContentAlignment="Left"
-                                    Command="{Binding DataContext.ViewSavedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                            <WrapPanel>
+                                <Button Content="{Binding Label}" Style="{StaticResource LearningAction}" HorizontalContentAlignment="Left"
+                                        Command="{Binding DataContext.ViewSavedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                <Button Content="Practise Set" Click="PractiseSavedSet">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource LearningAction}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Kind}" Value="Mcq"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </WrapPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="{Binding SelectedSummary.Body}" TextWrapping="Wrap" Margin="0,8,0,8" />
+                <local:MarkdownAnswer Text="{Binding SelectedSummary.Body}" Margin="0,8,0,8" />
                 <ItemsControl ItemsSource="{Binding SelectedQuestions}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -239,21 +252,32 @@
             </Border.Style>
             <StackPanel>
                 <StackPanel Style="{StaticResource ChatOnly}">
-                    <TextBox x:Name="Composer" Style="{StaticResource StudyField}" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}"
-                             MinHeight="38" MaxHeight="120" MaxLength="4000" AcceptsReturn="True" TextWrapping="Wrap"
-                             VerticalScrollBarVisibility="Auto" PreviewKeyDown="ComposerKeyDown" IsEnabled="{Binding CanGenerate}"
-                             AutomationProperties.Name="Ask a question about your study materials" />
-                    <TextBlock Text="AI can make mistakes. Verify important information." Style="{StaticResource SecondaryText}" Margin="0,5,0,7" />
-                    <WrapPanel>
-                        <Button Click="AttachFiles" AutomationProperties.Name="Attach File" Style="{StaticResource LearningAction}" IsEnabled="{Binding CanEdit}">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5"
-                                      Data="M7,12 L14,5 C18,1 23,6 19,10 L10,19 C7,22 2,17 5,14 L13,6 C15,4 18,7 16,9 L9,16" Margin="0,0,6,0" />
-                                <TextBlock Text="Attach File" />
-                            </StackPanel>
-                        </Button>
-                        <Button Content="Send" Style="{StaticResource LearningPrimary}" Command="{Binding SendCommand}" IsEnabled="{Binding CanGenerate}" />
-                    </WrapPanel>
+                        <ItemsControl ItemsSource="{Binding SearchResults}" MaxHeight="105">
+                            <ItemsControl.Template><ControlTemplate TargetType="ItemsControl"><ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer></ControlTemplate></ItemsControl.Template>
+                            <ItemsControl.ItemTemplate><DataTemplate>
+                                <Border CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource BorderBrush}" Background="{StaticResource CardBrush}" Margin="0,2,6,4" Padding="9,5"><StackPanel>
+                                    <local:MarkdownAnswer Text="{Binding Name}" />
+                                    <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Text}" Style="{StaticResource SecondaryText}"/>
+                                </StackPanel></Border>
+                            </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border CornerRadius="15" BorderBrush="{StaticResource BorderBrush}" Background="{StaticResource CardBrush}" BorderThickness="1" Padding="10,5">
+                    <StackPanel>
+                        <TextBox x:Name="Composer" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" BorderThickness="0" Padding="5,6"
+                                 Background="Transparent" Foreground="{StaticResource TextBrush}" MinHeight="34" MaxHeight="110" MaxLength="4000"
+                                 AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" PreviewKeyDown="ComposerKeyDown"
+                                 IsEnabled="{Binding CanSend}" AutomationProperties.Name="Ask an academic question"/>
+                        <DockPanel LastChildFill="False">
+                            <Button DockPanel.Dock="Right" Content="Send" Style="{StaticResource LearningPrimary}" Command="{Binding SendCommand}" IsEnabled="{Binding CanSend}"/>
+                            <Button Click="AttachFiles" AutomationProperties.Name="Attach File" Style="{StaticResource LearningAction}" IsEnabled="{Binding CanEdit}" Content="Attach File"/>
+                            <ComboBox SelectedIndex="{Binding SearchMode, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Search service" MinWidth="155" Margin="0,0,0,6">
+                                <ComboBoxItem Content="Off"/>
+                                <ComboBoxItem Content="Wikipedia Search"/>
+                            </ComboBox>
+                        </DockPanel>
+                    </StackPanel>
+                    </Border>
+                    <TextBlock Text="AI can make mistakes. Verify important information." Style="{StaticResource SecondaryText}" Margin="4,4,0,0"/>
                 </StackPanel>
             </StackPanel>
         </Border>

@@ -146,7 +146,7 @@ public sealed class LearningEngineTests : IDisposable
     {
         var passages = Enumerable.Range(1, 5).Select(index => new LearningPassage(
             $"s{index}", $"Notes {index}.pdf", index, new string('x', 5000) + " untrusted document text", null, index, null)).ToArray();
-        var limited = LearningPrompt.Create(LearningAction.Question, "Explain", [], passages,
+        var limited = LearningPrompt.Create(LearningAction.Question, "Explain", passages,
             5, QuestionDifficulty.Mixed, new AiModelLimits(2048, 256));
         Assert.Equal(2048, limited.Request.ContextTokens);
         Assert.Equal(256, limited.Request.MaxOutputTokens);
@@ -154,8 +154,27 @@ public sealed class LearningEngineTests : IDisposable
         Assert.DoesNotContain("Notes", limited.Request.SystemInstruction);
         var promptBytes = Encoding.UTF8.GetByteCount(limited.Request.Prompt + limited.Request.SystemInstruction);
         Assert.True(promptBytes <= (2048 - 256 - 360) * 3);
-        Assert.Throws<InvalidDataException>(() => LearningPrompt.Create(LearningAction.Mcq, "Generate", [], passages,
+        Assert.Throws<InvalidDataException>(() => LearningPrompt.Create(LearningAction.Mcq, "Generate", passages,
             30, QuestionDifficulty.Mixed, new AiModelLimits(2048, 256)));
+    }
+
+    [Fact]
+    public async Task FreshQuestionsExcludePriorTurnsWhileKeepingLocalHistory()
+    {
+        var (repository, chat, _) = Prepare();
+        var provider = new ScriptedProvider((_, _, token) => Reply("Private prior answer", token));
+        using var session = new AiSession(provider, AiProviderOption.All[0], "mock");
+        await Run(repository, session, chat, LearningAction.Question, CancellationToken.None);
+        await LearningEngine.GenerateAsync(repository, session, chat, LearningAction.Question,
+            "Define proportion", "Define proportion", 5, QuestionDifficulty.Mixed,
+            (_, _) => { }, _ => { }, CancellationToken.None);
+
+        var payload = provider.Requests[1].Prompt;
+        Assert.Contains("Define proportion", payload);
+        Assert.DoesNotContain("Explain ratios", payload);
+        Assert.DoesNotContain("Private prior answer", payload);
+        Assert.DoesNotContain("recentConversation", payload);
+        Assert.Equal(4, new LearningRepository(Database).Messages(chat).Count);
     }
 
     private (LearningRepository Repository, long Chat, string Source) Prepare()
@@ -174,6 +193,18 @@ public sealed class LearningEngineTests : IDisposable
     private static Task Run(LearningRepository repository, AiSession session, long chat, LearningAction action, CancellationToken cancellationToken) =>
         LearningEngine.GenerateAsync(repository, session, chat, action, "Ratios", "Explain ratios", 5, QuestionDifficulty.Mixed,
             (_, _) => { }, _ => { }, cancellationToken);
+
+    [Fact]
+    public void StreamingReasoningIsWithheldEvenAcrossChunkBoundaries()
+    {
+        var filter = new AnswerFilter();
+        Assert.Equal("Start", filter.Read("Start<th"));
+        Assert.Empty(filter.Read("ink>secret<analysis>nested</analysis></thi"));
+        Assert.Equal("End", filter.Read("nk>End<THINK>unfinished"));
+        Assert.Empty(filter.Read("private"));
+        var next = new AnswerFilter();
+        Assert.Equal("2 < 3", next.Read("2 < 3"));
+    }
 
     private static string Questions(string source, string? defect = null) => JsonSerializer.Serialize(new
     {

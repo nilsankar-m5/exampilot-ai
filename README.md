@@ -11,6 +11,9 @@ ExamPilot AI is a local-first Windows desktop app for competitive exam preparati
 - Open Flashcards, Fill in the Blanks, or Question & Answer from a chapter or topic. ExamPilot loads saved questions or generates source-backed drafts locally. Review and edit them without an AI connection.
 - Connect to Ollama, OpenAI, Gemini, or a compatible endpoint for streaming Q&A, Quick Summaries, and multiple-choice question generation. Revisit saved conversations, summaries, and question sets offline.
 
+- Practise saved MCQs offline, bookmark questions and review scored results. Retakes create separate attempts. Performance Report shows elapsed time, accuracy, attempt history and subject and topic breakdowns. Scoring and recommendations run locally.
+- Ask independent questions without attachments. Read streamed Markdown answers, stop generation or copy responses. Explicit follow-ups use the selected answer. Learning History stays local.
+
 ## Technology stack
 
 | Area | Technology |
@@ -18,7 +21,7 @@ ExamPilot AI is a local-first Windows desktop app for competitive exam preparati
 | Desktop and architecture | C#, .NET 10 LTS, WPF, MVVM and CommunityToolkit.Mvvm |
 | Storage and credentials | SQLite, Microsoft.Data.Sqlite and Windows DPAPI |
 | Document processing | PdfPig and HtmlAgilityPack |
-| AI communication | HttpClient and System.Text.Json |
+| AI communication | HttpClient, System.Text.Json and Markdig |
 | Tests | xUnit |
 | Source and version control | Git and GitHub |
 
@@ -35,11 +38,11 @@ Choose **Try Sample** on Home to open the bundled management study material, or 
 
 ## Storage and privacy
 
-Study records and managed material copies are stored in a local SQLite library under the Windows Documents folder by default. Removing a managed copy leaves the original external file intact. Saved API keys use Windows DPAPI. Sending study content to a hosted endpoint requires acknowledgment, and external web research is off.
+Study records and managed material copies are stored in a local SQLite library under the Windows Documents folder by default. Removing a managed copy leaves the original external file intact. Saved API keys use Windows DPAPI. Sending study content to a hosted endpoint requires acknowledgment, and search defaults to Off. Selecting Wikipedia Search and pressing Send shares the question and IP address with Wikipedia after first-use consent. With AI disconnected, you get sources only. With AI connected, relevant excerpts accompany the current question to your provider.
 
 ## Development status
 
-M4 is complete, including AI learning, the structured study workspace, and offline practice. The app targets `net10.0-windows` and uses version `1.0.0`. Scored attempts and performance analytics are planned for M5.
+M5 is complete and owner-approved. The app targets `net10.0-windows` and uses version `1.0.0`.
 
 ## Developer
 

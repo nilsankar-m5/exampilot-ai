@@ -107,11 +107,12 @@ public sealed class AiSession(IAiProvider provider, AiProviderOption option, str
         using (linked)
         {
             linked.CancelAfter(TimeSpan.FromMinutes(3));
+            var filter = new AnswerFilter();
             await foreach (var text in provider.StreamAsync(Model, request, linked.Token)
                 .WithCancellation(linked.Token).ConfigureAwait(false))
             {
                 linked.Token.ThrowIfCancellationRequested();
-                yield return text;
+                if (filter.Read(text) is { Length: > 0 } answer) yield return answer;
             }
         }
     }

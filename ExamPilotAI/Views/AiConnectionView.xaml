@@ -6,12 +6,10 @@
             <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
             <Setter Property="Padding" Value="0,0,0,5" />
         </Style>
-        <Style x:Key="ConnectionCombo" TargetType="ComboBox">
+        <Style x:Key="ConnectionCombo" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
             <Setter Property="MinHeight" Value="36" />
             <Setter Property="Padding" Value="8,5" />
             <Setter Property="IsTextSearchEnabled" Value="False" />
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
         </Style>
         <Style x:Key="DiagnosticValue" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
             <Setter Property="Margin" Value="12,0,0,14" />
@@ -63,8 +61,10 @@
                                           Visibility="{Binding IsCloudOrCustom, Converter={StaticResource BooleanToVisibility}}" />
                             </Grid>
                         </DockPanel>
-                        <TextBlock Text="Connect sends a short test prompt without study data and may use provider credits. When you send a learning request, the configured endpoint may receive your prompt, relevant recent conversation and excerpts from attached materials. Cloud, custom and non-local Ollama endpoints require confirmation before the first study request and again after the destination changes. Your provider’s data handling terms apply. External web research is off."
-                                   Style="{StaticResource SecondaryText}" Margin="0,0,0,12" />
+                        <TextBlock TextWrapping="Wrap" Style="{StaticResource SecondaryText}" Margin="0,0,0,12">
+                            <Run Text="Your learning history stays on this device." />
+                            <Hyperlink Click="ShowPrivacy" Foreground="{StaticResource ActionTextBrush}">Privacy &amp; Data Usage</Hyperlink>
+                        </TextBlock>
                     </StackPanel>
                     <WrapPanel>
                         <Button Content="Connect" IsEnabled="{Binding CanEdit}" Click="Connect"

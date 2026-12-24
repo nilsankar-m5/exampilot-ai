@@ -68,6 +68,7 @@ public sealed class ShellViewTests
             shell.Show();
             shell.UpdateLayout();
             Assert.Contains(Descendants(shell), element => element is HomeView);
+            Assert.DoesNotContain(Descendants(shell).OfType<PracticeCenterView>(), view => view.IsVisible);
             Assert.Contains(Descendants(shell).OfType<Button>(), button => Equals(button.Content, "Start AI Learning") && !button.IsEnabled);
 
             var navigation = Assert.Single(Descendants(shell).OfType<ListBox>(),
@@ -240,7 +241,7 @@ public sealed class ShellViewTests
             var studyView = Assert.Single(Descendants(shell).OfType<StudyView>());
             Assert.Same(study, studyView.DataContext);
             WaitForLayout(() => Descendants(studyView).OfType<TextBox>().Any(box => box.Text.Length > 0), shell.Dispatcher);
-            var reader = Assert.Single(Descendants(studyView).OfType<TextBox>());
+            var reader = Assert.Single(Descendants(studyView).OfType<TextBox>(), box => box.IsVisible);
             Assert.Contains("Introduction to Management", reader.Text);
             var pageChooser = Assert.Single(Descendants(studyView).OfType<ComboBox>());
             pageChooser.SelectedIndex = 1;
@@ -268,6 +269,13 @@ public sealed class ShellViewTests
             var models = Assert.Single(Descendants(shell).OfType<ComboBox>(),
                 combo => AutomationProperties.GetName(combo) == "Installed model");
             Assert.Equal(-1, models.SelectedIndex);
+            models.ApplyTemplate();
+            Assert.IsType<Border>(models.Template.FindName("Field", models));
+            Assert.Equal("#FFDCE3F5", models.Background.ToString());
+            models.IsDropDownOpen = true;
+            shell.UpdateLayout();
+            Assert.True(models.IsDropDownOpen);
+            models.IsDropDownOpen = false;
             models.SelectedIndex = 0;
             FindButton("Connect").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             WaitForLayout(() => ai.IsConnected, shell.Dispatcher);
@@ -280,10 +288,30 @@ public sealed class ShellViewTests
             FindButton("Start AI Learning").Command.Execute(null);
             WaitForLayout(() => learning.ActiveSession is not null && !learning.IsBusy, shell.Dispatcher);
             Assert.Single(Descendants(shell).OfType<LearningView>());
+            Assert.False(learning.SearchEnabled);
+            learning.SearchMode = 1;
+            var asked = false;
+            learning.ConfirmWikipedia = () => { asked = true; return false; };
+            learning.Input = "review";
+            learning.SendCommand.Execute(null);
+            WaitForLayout(() => !learning.IsBusy, shell.Dispatcher);
+            Assert.Empty(learning.SearchResults);
+            Assert.True(asked);
+            Assert.Contains("Nothing was sent", learning.Status);
+            learning.SearchMode = 1;
+            Assert.Equal("review", learning.Input);
+            learning.Input = "Review only";
+            learning.NewChatCommand.Execute(null);
+            WaitForLayout(() => !learning.IsBusy, shell.Dispatcher);
+            Assert.False(learning.SearchEnabled);
+            Assert.Empty(learning.Input);
+            var answer = new MarkdownAnswer { Text = "# Heading\n\n**Bold**\n\n- item\n\n|a|b|\n|---|---|\n|1|2|\n\n```cs\nint a;\n```" };
+            Assert.Contains(answer.Document.Blocks, block => block is System.Windows.Documents.Table);
+            Assert.Contains(answer.Document.Blocks, block => block is System.Windows.Documents.List);
             learning.Input = "Explain ratios.";
             FindButton("Send").Command.Execute(null);
             WaitForLayout(() => learning.Messages.Count == 2 && !learning.IsBusy, shell.Dispatcher);
-            Assert.Contains("no relevant attached passage was retrieved", learning.Messages[1].Body);
+            Assert.DoesNotContain("General model knowledge", learning.Messages[1].Body);
             Assert.EndsWith("OK", learning.Messages[1].Body);
             navigation.SelectedIndex = 3;
             shell.UpdateLayout();
@@ -319,6 +347,35 @@ public sealed class ShellViewTests
             Assert.Equal("Version 1.0.0", displayedVersion);
             Assert.True(aboutDisplaysBook);
             Assert.Equal(1, navigation.SelectedIndex);
+
+            ScoredPracticeTests.SeedQuestions(storage.Repository, storage.Learning, 5);
+            navigation.SelectedIndex = 0;
+            shell.UpdateLayout();
+            FindButton("Learning History").Command.Execute(null);
+            WaitForLayout(() => !learning.IsBusy && Descendants(shell).OfType<LearningView>().Any(view => view.IsVisible), shell.Dispatcher);
+            FindButton("Saved Learning").Command.Execute(null);
+            WaitForLayout(() => !learning.IsBusy && Descendants(shell).OfType<Button>()
+                .Any(button => button.IsVisible && Equals(button.Content, "Practise Set")), shell.Dispatcher);
+            FindButton("Practise Set").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var practice = Assert.IsType<MainViewModel>(shell.DataContext).PracticeCenter!;
+            WaitForLayout(() => !practice.Busy && practice.Screen == PracticeScreen.Attempt, shell.Dispatcher);
+            shell.UpdateLayout();
+            var practiceView = Assert.Single(Descendants(shell).OfType<PracticeCenterView>(), view => view.IsVisible);
+            var options = Descendants(practiceView).OfType<RadioButton>().Where(button => button.IsVisible).ToArray();
+            Assert.Equal(4, options.Length);
+            Assert.True(options[0].Focus());
+            options[0].Command.Execute(options[0].CommandParameter);
+            WaitForLayout(() => !practice.Busy && practice.Question?.SelectedIndex == 0, shell.Dispatcher);
+            Assert.False(ai.IsConnected);
+            Assert.DoesNotContain(Descendants(practiceView).OfType<TextBlock>(), text => text.IsVisible && text.Text.StartsWith("Correct answer", StringComparison.Ordinal));
+            practice.AskFinishCommand.Execute(null);
+            practice.FinishCommand.Execute(null);
+            WaitForLayout(() => !practice.Busy && practice.Screen == PracticeScreen.Results, shell.Dispatcher);
+            Assert.Equal(1, practice.Attempt?.Score.Correct);
+            FindButton("Performance Report").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            WaitForLayout(() => !practice.Busy && practice.Screen == PracticeScreen.Report, shell.Dispatcher);
+            Assert.Single(practice.HistoryRows);
+            Assert.Equal("More practice needed", Assert.Single(practice.TopicSummary).Assessment);
 
             Button FindButton(string label) =>
                 Assert.Single(Descendants(shell).OfType<Button>(), button => button.IsVisible && Equals(button.Content, label));

@@ -17,6 +17,7 @@ public enum StudyScreen { Subjects, Edit, Workspace, Read, Topic, Paste, Url }
 public sealed partial class StudyViewModel(StudyStorage storage, IReadOnlyList<Subject> subjects) : ObservableObject
 {
     internal OfflinePracticeViewModel CreatePracticeWorkspace() => new(storage, operation => RunAsync(operation, showProgress: false));
+    internal PracticeCenterViewModel CreatePracticeCenter() => new(storage);
 
     [ObservableProperty] private IReadOnlyList<Subject> subjectList = subjects;
     [ObservableProperty] private IReadOnlyList<Material> materials = [];
@@ -315,9 +316,15 @@ public sealed partial class StudyViewModel(StudyStorage storage, IReadOnlyList<S
     }
 
     internal Func<bool>? LearningIsBusy { get; set; }
+    internal Func<bool>? ScoredPracticeIsBusy { get; set; }
 
     public Task ChangeFolderAsync(string newFolder) => RunAsync(async () =>
     {
+        if (ScoredPracticeIsBusy?.Invoke() == true)
+        {
+            StorageStatus = "Wait for practice to finish saving before moving the library.";
+            return;
+        }
         if (LearningIsBusy?.Invoke() == true)
         {
             StorageStatus = "Wait for the learning workspace to finish before changing storage.";

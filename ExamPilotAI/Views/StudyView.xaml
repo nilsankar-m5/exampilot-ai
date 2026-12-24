@@ -102,7 +102,7 @@
                                             <Border x:Name="Tile" CornerRadius="5" Background="Transparent" Padding="4">
                                                 <DockPanel>
                                                     <TextBlock x:Name="Arrow" DockPanel.Dock="Left" Text="›" FontSize="19" Width="16" Margin="0,0,3,0"
-                                                               VerticalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
+                                                               VerticalAlignment="Center" Foreground="{StaticResource ActionTextBrush}" />
                                                     <ContentPresenter />
                                                 </DockPanel>
                                             </Border>

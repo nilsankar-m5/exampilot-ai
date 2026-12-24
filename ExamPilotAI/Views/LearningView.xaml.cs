@@ -32,6 +32,7 @@ public partial class LearningView : UserControl
         {
             observed.PropertyChanged -= ModelChanged;
             observed.ConversationChanged -= ConversationChanged;
+            observed.ConfirmWikipedia = null;
             observed.ConfirmHostedStudy = null;
         }
         observed = learning;
@@ -39,6 +40,9 @@ public partial class LearningView : UserControl
         {
             observed.PropertyChanged += ModelChanged;
             observed.ConversationChanged += ConversationChanged;
+            observed.ConfirmWikipedia = () => MessageBox.Show(Window.GetWindow(this),
+                "Allow Wikipedia Search for this session? Each time you send with Wikipedia Search selected, Wikipedia receives your question and IP address, even without AI. With AI connected, relevant excerpts accompany your question to the provider.",
+                "Wikipedia Search", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.No) == MessageBoxResult.Yes;
             observed.ConfirmHostedStudy = ConfirmHostedStudy;
             ResetFollowForSession();
         }
@@ -46,7 +50,7 @@ public partial class LearningView : UserControl
 
     private bool ConfirmHostedStudy(AiSession session) =>
         MessageBox.Show(Window.GetWindow(this),
-            $"Send study content to {session.Provider.Name} at {session.Endpoint}?\n\nThe destination may receive your request, relevant recent messages, and excerpts from attached materials. Its data handling terms apply. External web research remains off.",
+            $"Send study content to {session.Provider.Name} at {session.Endpoint}?\n\nThe destination may receive your current request and relevant excerpts from attached materials. Explicit follow-ups also send the selected response. Learning History stays local. Its data handling terms apply. Your current question may also include search excerpts you requested.",
             "Share study content with AI", MessageBoxButton.YesNo, MessageBoxImage.Information,
             MessageBoxResult.No) == MessageBoxResult.Yes;
 
@@ -88,6 +92,19 @@ public partial class LearningView : UserControl
             shell.CloseLearningCommand.Execute(null);
     }
 
+    private async void OpenQuestionBank(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this)?.DataContext is MainViewModel shell)
+            await shell.OpenBankAsync();
+    }
+
+    private async void PractiseSavedSet(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: SavedLearningItem { Kind: LearningAction.Mcq } set } &&
+            Window.GetWindow(this)?.DataContext is MainViewModel shell)
+            await shell.PractiseSetAsync(set.Id);
+    }
+
     private void FocusComposer(object sender, RoutedEventArgs e) => Composer.Focus();
 
     private void ComposerKeyDown(object sender, KeyEventArgs e)
@@ -95,7 +112,7 @@ public partial class LearningView : UserControl
         if (e.Key != Key.Enter || (Keyboard.Modifiers & ModifierKeys.Shift) != 0)
             return;
         e.Handled = true;
-        if (DataContext is LearningViewModel { CanGenerate: true } learning)
+        if (DataContext is LearningViewModel { CanSend: true } learning)
             learning.SendCommand.Execute(null);
     }
 

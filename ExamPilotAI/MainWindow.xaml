@@ -111,6 +111,9 @@
                         <DataTrigger Binding="{Binding IsLearning}" Value="True">
                             <Setter Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
+                        <DataTrigger Binding="{Binding IsPracticeOpen}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
                     </Style.Triggers>
                 </Style>
             </ScrollViewer.Style>
@@ -184,21 +187,28 @@
                 </ContentControl>
             </StackPanel>
         </ScrollViewer>
-        <ContentControl Grid.Column="1" Content="{Binding}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                        Visibility="{Binding IsLearning, Converter={StaticResource BooleanToVisibility}}">
+        <ContentControl Grid.Column="1" Content="{Binding}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
             <ContentControl.Style>
                 <Style TargetType="ContentControl">
+                    <Setter Property="Visibility" Value="Collapsed" />
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding IsLearning}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
                             <Setter Property="ContentTemplate">
                                 <Setter.Value>
                                     <DataTemplate><views:LearningView DataContext="{Binding Learning}" /></DataTemplate>
                                 </Setter.Value>
                             </Setter>
                         </DataTrigger>
+                        <DataTrigger Binding="{Binding IsPracticeOpen}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
                     </Style.Triggers>
                 </Style>
             </ContentControl.Style>
         </ContentControl>
+        <views:PracticeCenterView Grid.Column="1" DataContext="{Binding PracticeCenter}"
+                                  Visibility="{Binding DataContext.IsPracticeOpen, RelativeSource={RelativeSource AncestorType=Window},
+                                                       Converter={StaticResource BooleanToVisibility}}" />
     </Grid>
 </Window>

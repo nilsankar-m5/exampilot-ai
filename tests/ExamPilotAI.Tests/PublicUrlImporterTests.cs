@@ -9,6 +9,23 @@ namespace ExamPilotAI.Tests;
 public sealed class PublicUrlImporterTests
 {
     [Fact]
+    public async Task WikipediaUsesReviewedQueryAndBuildsLinksFromPageIds()
+    {
+        using var client = new HttpClient(new StubHandler(uri =>
+        {
+            Assert.Equal("en.wikipedia.org", uri.Host);
+            Assert.EndsWith("srsearch=A%26B", uri.AbsoluteUri);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"query":{"search":[{"pageid":42,"title":"Example","snippet":"<b>Study</b> excerpt","url":"file:///bad"}]}}""")
+            };
+        }));
+        var page = Assert.Single(await ExamPilotAI.Services.AI.Wikipedia.SearchAsync("A&B", TestContext.Current.CancellationToken, client));
+        Assert.Equal("Study excerpt", page.Text);
+        Assert.EndsWith("https://en.wikipedia.org/?curid=42", page.Name);
+    }
+
+    [Fact]
     public async Task LocalAddressesAndRedirectsAreRejectedBeforeSendingAnotherRequest()
     {
         var handler = new StubHandler(_ =>

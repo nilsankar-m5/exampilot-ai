@@ -72,4 +72,10 @@ public partial class OfflinePracticeView : UserControl
             menu.IsOpen = true;
         }
     }
+
+    private async void OpenSavedMcqs(object sender, RoutedEventArgs e)
+    {
+        if (study?.ActiveSubject is { } subject && Window.GetWindow(this)?.DataContext is MainViewModel shell)
+            await shell.OpenBankAsync(subject.Id, study.Screen == StudyScreen.Topic ? study.ReadingTopic?.Id : practice?.Topic?.Id);
+    }
 }

@@ -11,19 +11,22 @@ public sealed partial class MainViewModel : ObservableObject
     [
         new("Home", "Home", "Organize your materials and learn at your own pace."),
         new("My Subjects", "Subjects", "All your subjects and study materials."),
-        new("Performance Report", "Report", "Performance reports will be available with practice history."),
+        new("Performance Report", "Report", "Review your completed MCQ practice."),
         new("AI Connection", "Connection", "Configure your AI provider and validate the connection."),
         new("Storage Settings", "Storage", "Manage where your learning data is stored."),
         new("Reset All Data", "Reset", "Data reset will be available after reset safeguards are implemented.")
     ]);
 
     public NavigationPage Subjects => Pages[1];
+    public NavigationPage Performance => Pages[2];
     public NavigationPage AiConnection => Pages[3];
     public NavigationPage StorageSettings => Pages[4];
     public StudyViewModel? Study { get; }
     public AiConnectionViewModel? Ai { get; }
     public LearningViewModel? Learning { get; }
+    public PracticeCenterViewModel? PracticeCenter { get; }
     [ObservableProperty] private bool isLearning;
+    [ObservableProperty] private bool isPracticeOpen;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsHome))]
@@ -40,6 +43,9 @@ public sealed partial class MainViewModel : ObservableObject
         Study = study;
         Ai = ai;
         Learning = learning;
+        PracticeCenter = study?.CreatePracticeCenter();
+        if (study is not null)
+            study.ScoredPracticeIsBusy = () => PracticeCenter?.Busy == true;
         selectedPage = Pages[0];
     }
 
@@ -48,7 +54,65 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsStorage => SelectedPage == StorageSettings;
     public bool IsAiConnection => SelectedPage == AiConnection;
 
-    partial void OnSelectedPageChanged(NavigationPage value) => IsLearning = false;
+    partial void OnSelectedPageChanged(NavigationPage value)
+    {
+        IsLearning = false;
+        ClosePractice();
+        if (value == Performance)
+            _ = OpenPerformanceAsync();
+    }
+
+    internal async Task OpenBankAsync(long? subjectId = null, long? topicId = null)
+    {
+        if (PracticeCenter is null || Study?.IsBusy == true)
+            return;
+        IsPracticeOpen = true;
+        await PracticeCenter.OpenBankAsync(subjectId, topicId);
+    }
+
+    internal async Task PractiseSetAsync(long setId)
+    {
+        if (PracticeCenter is null || Study?.IsBusy == true)
+            return;
+        IsPracticeOpen = true;
+        await PracticeCenter.PractiseSetAsync(setId);
+    }
+
+    internal async Task OpenPerformanceAsync()
+    {
+        if (PracticeCenter is null || Study?.IsBusy == true)
+            return;
+        IsPracticeOpen = true;
+        await PracticeCenter.OpenReportAsync();
+    }
+
+    [RelayCommand]
+    private void ClosePractice()
+    {
+        PracticeCenter?.SetActive(false);
+        IsPracticeOpen = false;
+    }
+
+    internal Task RevisitTopicAsync() =>
+        PracticeCenter is { RevisitSubject: long subjectId, RevisitTopic: long topicId }
+            ? OpenStudyTopicAsync(subjectId, topicId, practise: true) : Task.CompletedTask;
+
+    internal async Task OpenStudyTopicAsync(long subjectId, long topicId, bool practise)
+    {
+        if (Study is null || Study.IsBusy)
+            return;
+        var subject = Study.SubjectList.FirstOrDefault(item => item.Id == subjectId);
+        if (subject is null)
+            return;
+        SelectedPage = Subjects;
+        ClosePractice();
+        await Study.OpenSubjectCommand.ExecuteAsync(subject);
+        var topic = Study.Chapters.SelectMany(chapter => chapter.Topics).FirstOrDefault(item => item.Id == topicId);
+        if (topic is null)
+            return;
+        await Study.StudyTopicCommand.ExecuteAsync(topic);
+        Study.ReadingTab = practise ? 1 : 0;
+    }
 
     [RelayCommand]
     private async Task OpenLearningAsync()

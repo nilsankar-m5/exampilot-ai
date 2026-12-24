@@ -12,12 +12,9 @@
         <Style x:Key="PracticePrimary" TargetType="Button" BasedOn="{StaticResource StudyPrimaryButton}">
             <Setter Property="Margin" Value="0,0,8,6" />
         </Style>
-        <Style x:Key="PracticeScopeChoice" TargetType="ComboBox">
+        <Style x:Key="PracticeScopeChoice" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
             <Setter Property="MinHeight" Value="32" />
             <Setter Property="Padding" Value="8,4" />
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
-            <Setter Property="Background" Value="{StaticResource CardBrush}" />
         </Style>
         <Style x:Key="ModeChoice" TargetType="ListBoxItem">
             <Setter Property="Margin" Value="0,0,6,5" />
@@ -161,7 +158,7 @@
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsCloze}" Value="True">
                                             <Setter Property="Background" Value="{StaticResource CardBrush}" />
-                                            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource ActionTextBrush}" />
                                             <Setter Property="BorderThickness" Value="1" />
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -242,6 +239,8 @@
         <Button Content="Open Saved Learning" Style="{StaticResource PracticeAction}" HorizontalAlignment="Left" Margin="0,12,0,0"
                 ToolTip="Open saved AI-generated learning content"
                 Command="{Binding DataContext.OpenSavedStudyLearningCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+        <Button Content="Saved MCQs" Style="{StaticResource PracticeAction}" HorizontalAlignment="Left" Margin="0,6,0,0"
+                Click="OpenSavedMcqs" />
     </StackPanel>
     </Border>
 </UserControl>

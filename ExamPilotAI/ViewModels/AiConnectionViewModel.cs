@@ -46,6 +46,7 @@ public sealed partial class AiConnectionViewModel : ObservableObject, IDisposabl
     public IReadOnlyList<AiProviderOption> Providers => AiProviderOption.All;
     public AiSession? ActiveSession { get; private set; }
     public bool CanEdit => !closed && !IsRefreshing && State is AiConnectionState.Disconnected or AiConnectionState.Failed;
+
     public bool IsConnected => State == AiConnectionState.Connected;
     public bool CanCancel => State == AiConnectionState.Connecting || (IsRefreshing && operation is not null);
     public bool IsOllama => SelectedProvider.Kind == AiProviderKind.Ollama;

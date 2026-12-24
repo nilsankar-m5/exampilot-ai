@@ -12,20 +12,19 @@ internal static class LearningEngine
 {
     internal static async Task GenerateAsync(LearningRepository repository, AiSession ai, long sessionId,
         LearningAction action, string userText, string prompt, int count, QuestionDifficulty difficulty,
-        Action<LearningMessage, LearningMessage> started, Action<string> status, CancellationToken cancellationToken)
+        Action<LearningMessage, LearningMessage> started, Action<string> status, CancellationToken cancellationToken,
+        IReadOnlyList<LearningPassage>? research = null)
     {
         if (action == LearningAction.Mcq && (!McqValidator.Counts.Contains(count) || !Enum.IsDefined(difficulty)))
             throw new InvalidDataException("Select an approved question count and difficulty.");
-        var context = await Task.Run(() =>
+        var passages = await Task.Run(() =>
         {
-            var history = action == LearningAction.Question ? repository.RecentMessages(sessionId) : [];
             var retrievalQuery = prompt.Length > 500 ? prompt[..500] : prompt;
-            if (action == LearningAction.Question && history.LastOrDefault(item => item.Role == "user").Text is { Length: > 0 } previous)
-                retrievalQuery += " " + previous;
-            var passages = repository.Retrieve(sessionId, retrievalQuery, action != LearningAction.Question);
-            return (history, passages);
+            return repository.Retrieve(sessionId, retrievalQuery, action != LearningAction.Question);
         }, cancellationToken);
-        var prepared = LearningPrompt.Create(action, prompt, context.history, context.passages, count, difficulty, ai.Limits);
+        if (research is { Count: > 0 } && action == LearningAction.Question)
+            passages = research.Concat(passages).ToArray();
+        var prepared = LearningPrompt.Create(action, prompt, passages, count, difficulty, ai.Limits);
         var turn = await Task.Run(() => repository.BeginTurn(sessionId, action, userText, prepared.Sources), cancellationToken);
         var assistant = new LearningMessage(turn.MessageId, "assistant", "", "streaming", action.ToString());
         started(new LearningMessage(0, "user", userText, "complete", action.ToString()), assistant);
@@ -42,7 +41,7 @@ internal static class LearningEngine
                     buffer.Clear();
                     assistant.Body = "";
                     status("The generated set failed validation. Making one corrective attempt…");
-                    prepared = LearningPrompt.Create(action, prompt, context.history, prepared.Sources,
+                    prepared = LearningPrompt.Create(action, prompt, prepared.Sources,
                         count, difficulty, ai.Limits, corrective: true);
                 }
 
@@ -122,10 +121,7 @@ internal static class LearningEngine
     {
         if (action == LearningAction.Mcq)
             return text;
-        if (action == LearningAction.Question && sources.Count == 0 && !string.IsNullOrWhiteSpace(text))
-            return "General model knowledge · no relevant attached passage was retrieved.\n\n"
-                + LearningPrompt.RenderCitations(text, sources).Text;
         var rendered = LearningPrompt.RenderCitations(text, sources);
-        return rendered.References.Length == 0 ? rendered.Text : rendered.Text + "\n\nStudy sources\n" + rendered.References;
+        return rendered.References.Length == 0 ? rendered.Text : rendered.Text + "\n\nSources\n" + rendered.References;
     }
 }

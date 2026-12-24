@@ -49,6 +49,7 @@ public sealed partial class LearningViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(ConnectionLabel));
                 OnPropertyChanged(nameof(CanGenerate));
+        OnPropertyChanged(nameof(CanSend));
             }
         };
         study.PropertyChanged += (_, args) =>
@@ -75,6 +76,7 @@ public sealed partial class LearningViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(CanEdit));
         OnPropertyChanged(nameof(CanGenerate));
+        OnPropertyChanged(nameof(CanSend));
     }
 
     public Task OpenAsync() => RunLocalAsync(async repository =>
@@ -105,6 +107,7 @@ public sealed partial class LearningViewModel : ObservableObject
     private async Task LoadSessionAsync(LearningRepository repository, LearningSession session)
     {
         var data = await Task.Run(() => (repository.Attachments(session.Id), repository.Messages(session.Id)));
+        SearchMode = 0;
         ActiveSession = session;
         Attachments = data.Item1;
         Messages.Clear();
@@ -213,10 +216,29 @@ public sealed partial class LearningViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task SendAsync()
+    private async Task SendAsync()
     {
         var text = Input.Trim();
-        return text.Length == 0 ? Task.CompletedTask : GenerateAsync(LearningAction.Question, text, text, true);
+        if (!CanSend || text.Length == 0) return;
+        SearchResults = [];
+        var live = ai.ActiveSession;
+        if (SearchEnabled)
+        {
+            if (!wikipediaApproved && ConfirmWikipedia?.Invoke() != true)
+            {
+                Status = "Search canceled. Nothing was sent.";
+                return;
+            }
+            wikipediaApproved = true;
+            await SearchSourcesAsync(text);
+            if (SearchResults.Count == 0) return;
+            if (live is null || !ReferenceEquals(ai.ActiveSession, live))
+            {
+                Status = "Search results only.";
+                return;
+            }
+        }
+        await GenerateAsync(LearningAction.Question, text, text, true);
     }
 
     [RelayCommand]
@@ -263,6 +285,46 @@ public sealed partial class LearningViewModel : ObservableObject
         question.Flagged = flagged;
     });
 
+    [ObservableProperty] private int searchMode;
+    public bool CanSend => CanEdit && (ai.IsConnected || SearchEnabled);
+    public bool SearchEnabled => SearchMode == 1;
+    internal Func<bool>? ConfirmWikipedia { get; set; }
+    private bool wikipediaApproved;
+    [ObservableProperty] private IReadOnlyList<LearningPassage> searchResults = [];
+
+    partial void OnSearchModeChanged(int value)
+    {
+        OnPropertyChanged(nameof(SearchEnabled));
+        OnPropertyChanged(nameof(CanSend));
+        Status = "";
+        SearchResults = [];
+    }
+
+    private async Task SearchSourcesAsync(string question)
+    {
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        generation = stop;
+        IsBusy = IsGenerating = true;
+        SearchResults = [];
+        Status = "Searching…";
+        try
+        {
+            SearchResults = await Wikipedia.SearchAsync(question, stop.Token);
+            Status = SearchResults.Count == 0 ? "No matches. Try a different query." : "Sources found.";
+        }
+        catch (OperationCanceledException) { Status = "Search stopped or timed out."; }
+        catch (Exception e) when (e is InvalidDataException or IOException or System.Net.Http.HttpRequestException or
+            System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            Status = "Wikipedia unavailable. Retry or switch search off.";
+        }
+        finally
+        {
+            generation = null;
+            IsGenerating = IsBusy = false;
+        }
+    }
+
     private async Task GenerateAsync(LearningAction action, string userText, string prompt, bool clearInput = false,
         long? contextMessageId = null)
     {
@@ -274,6 +336,7 @@ public sealed partial class LearningViewModel : ObservableObject
             return;
         }
 
+        var research = clearInput && SearchEnabled ? SearchResults : Array.Empty<LearningPassage>();
         if (!hostedConsent.Allow(live, ConfirmHostedStudy) || !ReferenceEquals(ai.ActiveSession, live))
         {
             Status = "Request canceled. No study content was sent.";
@@ -284,7 +347,7 @@ public sealed partial class LearningViewModel : ObservableObject
         generation = cancellation;
         IsBusy = true;
         IsGenerating = true;
-        Status = "Preparing the request…";
+        Status = "Preparing answer…";
         try
         {
             var id = session.Id;
@@ -299,13 +362,16 @@ public sealed partial class LearningViewModel : ObservableObject
                 (user, assistant) =>
                 {
                     if (clearInput)
+                    {
                         Input = "";
+                        SearchMode = 0;
+                    }
                     ShowMcqSettings = false;
                     Messages.Add(user);
                     Messages.Add(assistant);
                     Status = action == LearningAction.Mcq ? "Generating a question set…" : "";
                     ConversationChanged?.Invoke(this, EventArgs.Empty);
-                }, notice => Status = notice, cancellation.Token);
+                }, notice => Status = notice, cancellation.Token, research);
             Sessions = await Task.Run(() => storage.Learning.Sessions());
             ActiveSession = Sessions.Single(item => item.Id == id);
         }
